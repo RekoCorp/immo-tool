@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import sys
@@ -116,7 +118,8 @@ class Pipeline(unittest.TestCase):
         def panne():
             raise RuntimeError("panne")
         with mock.patch.dict(P.SECONDAIRES, {"taux": (panne, "Taux", "")}):
-            d, s = P.charger_secondaires(self.d / "cache")
+            with contextlib.redirect_stdout(io.StringIO()):   # sinon GitHub affiche la fausse panne
+                d, s = P.charger_secondaires(self.d / "cache")
         self.assertEqual(next(x["etat"] for x in s if x["cle"] == "taux"), "ancien")
         self.assertTrue(d["taux"])
 
@@ -128,7 +131,9 @@ class Pipeline(unittest.TestCase):
         for date, etat in ((f"{j.year}-T{(j.month - 1) // 3 + 1}", "ok"), ("2020-T1", "ancien")):
             with tempfile.TemporaryDirectory() as t, mock.patch.dict(P.SECONDAIRES, {"usure": (panne, "Usure", "")}, clear=True):
                 Path(t, "usure.json").write_text(json.dumps({"date": date, "v": {"99": 1}, "recupere": "x"}))
-                self.assertEqual(P.charger_secondaires(Path(t))[1][0]["etat"], etat)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    s = P.charger_secondaires(Path(t))[1]
+                self.assertEqual(s[0]["etat"], etat)
 
     def test_dvf_vide_arrete_tout(self):
         with mock.patch.dict(os.environ, {"IMMO_MIN_VENTES": "999999999"}), self.assertRaises(RuntimeError):
