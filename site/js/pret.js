@@ -1,7 +1,7 @@
 import { h, eur, pct, periode, memoire, champ, table, montants, externe } from './ui.js';
 import { D } from './donnees.js';
 import { fin, champsPret } from './offre.js';
-import { pret, capitalPour, echeancier, mensualite } from './finance.js';
+import { pret, capitalPour, comparerPrets, echeancier, mensualite } from './finance.js';
 import { tauxReference, tauxUsure, usurePerimee } from './analyse.js';
 import { courbe, barresPret } from './graphiques.js';
 
@@ -33,8 +33,17 @@ export function vuePret() {
       moyenne(ref),
       D.meta.taux?.length > 12 && h('section', {}, h('h2', {}, `Le taux moyen depuis ${D.meta.taux[0][0].slice(0, 4)}`), courbe([{ nom: 'Taux moyen', classe: 'bleu', points: D.meta.taux }], { titre: 'Taux moyen des nouveaux crédits immobiliers en France', format: (v) => pct(v, 2), zero: true }), h('p', { class: 'doux' }, 'Crédits réellement signés, toutes durées confondues, hors assurance. Renégociations comprises avant août 2017. Publié avec environ deux mois de retard sur les offres du jour.')));
   };
-  montrer();
-  return [h('section', {}, h('h1', {}, 'Ce prêt est-il bon ?')), h('div', { class: 'duo' }, h('form', { class: 'bloc colle', onsubmit: (e) => e.preventDefault() }, h('div', { class: 'champs' }, champ(p0, 'capital', 'Montant emprunté', { unite: '€', large: true, aide: 'vide : le maximum selon vos revenus' }, change), champsPret(change, { taux: ref.taux }).filter((_, i) => i !== 2), champ(p0, 'frais', 'Dossier et garantie', { unite: '€', aide: 'vide : 500 € + 1,2 % du prêt' }, change))), res)];
+  const zone = h('section'), banque = h('input', { type: 'text', placeholder: 'Nom de la banque', autocomplete: 'off', 'aria-label': 'Nom de la banque' }), alerte = h('p', { class: 'erreur', role: 'alert' });
+  const garder = () => {
+    if (!(p0.capital > 0) || !(fin.taux > 0)) { alerte.textContent = 'Saisissez au moins le montant et le taux de cette offre.'; return; }
+    alerte.textContent = '';
+    const l = memoire.lire('prets', []), nom = banque.value.trim() || `Offre ${l.length + 1}`;
+    memoire.ecrire('prets', [...l.filter((x) => x.banque !== nom), { banque: nom, capital: p0.capital, taux: fin.taux, annees: Math.min(30, Math.max(1, Math.round(fin.annees ?? 25))), assurance: fin.assurance ?? 0.3, frais: p0.frais ?? 500 + p0.capital * 0.012 }].slice(-6));
+    banque.value = ''; comparer();
+  };
+  const comparer = () => zone.replaceChildren(...comparaison(memoire.lire('prets', []), (nom) => { memoire.ecrire('prets', memoire.lire('prets', []).filter((x) => x.banque !== nom)); comparer(); }));
+  montrer(); comparer();
+  return [h('section', {}, h('h1', {}, 'Ce prêt est-il bon ?')), h('div', { class: 'duo' }, h('form', { class: 'bloc colle', onsubmit: (e) => e.preventDefault() }, h('div', { class: 'champs' }, champ(p0, 'capital', 'Montant emprunté', { unite: '€', large: true, aide: 'vide : le maximum selon vos revenus' }, change), champsPret(change, { taux: ref.taux }).filter((_, i) => i !== 2), champ(p0, 'frais', 'Dossier et garantie', { unite: '€', aide: 'vide : 500 € + 1,2 % du prêt' }, change)), h('div', { class: 'champ' }, h('span', {}, 'Comparer cette offre'), banque), h('button', { type: 'button', class: 'principal', onclick: garder }, 'Garder cette offre'), alerte), h('div', { class: 'resultats' }, zone, res))];
 }
 
 /** Le prêt moyen signé en France : taux automatique, autres repères relus à la main et datés. */
@@ -48,4 +57,15 @@ function moyenne(ref) {
     u['99'] && [h('h3', {}, 'Quel taux pour quelle durée ?'), table(['Durée', '#TAEG moyen', '#Maximum légal', '#Pour 100 000 €'], [['10', 'Moins de 10 ans', 96, 'sur 8 ans'], ['20', '10 à 20 ans', 180, 'sur 15 ans'], ['99', '20 ans et plus', 300, 'sur 25 ans']].map(([k, t, n, ex]) => h('tr', {}, h('td', {}, t), h('td', { class: 'n' }, pct(u[k].moyen, 2)), h('td', { class: 'n' }, pct(u[k].usure, 2)), h('td', { class: 'n' }, `${eur(tout(u[k].moyen, n))}/mois ${ex}`)))),
       h('p', { class: 'doux' }, `Banque de France, plafonds du ${periode(dateU)}, moyennes du trimestre précédent. Le TAEG comprend l'assurance et les frais : il est donc plus élevé que le taux moyen ci-dessus. `, externe('https://lobservatoire.creditlogement.fr/', 'Taux du mois sur 15, 20 et 25 ans (Crédit Logement/CSA)'))],
     h('p', { class: age > 120 ? 'erreur' : 'doux' }, `Montant, durée, apport et endettement relus le ${periode(r.verifieLe)}${age > 120 ? ', à vérifier' : ''}. Sources : `, externe(r.montant.url, 'ACPR'), ', ', externe(r.dureeMois.url, 'Banque de France'), '.'));
+}
+
+/** Tableau des offres gardées, avec la gagnante et ce qu'il faut demander aux autres. */
+function comparaison(offres, retirer) {
+  if (!offres.length) return [];
+  const { memes, liste } = comparerPrets(offres), g = liste[0];
+  return [h('h2', {}, offres.length < 2 ? 'Mes offres de prêt' : `La meilleure : ${g.o.banque}`),
+    offres.length < 2 ? h('p', {}, 'Première offre gardée. Saisissez la suivante, même montant et même durée, puis gardez-la : l\'outil désigne la moins chère.')
+      : h('p', {}, memes ? `Elle coûte ${eur(liste[1].p.cout - g.p.cout)} de moins que la deuxième, tout compris.` : 'Montants ou durées différents : le classement se fait au TAEG. Pour une vraie comparaison, demandez le même montant et la même durée partout.'),
+    table(['Banque', '#Taux', '#TAEG', '#Mensualité', '#Coût total', ''], liste.map((x, i) => h('tr', { class: i === 0 && offres.length > 1 ? 'retenu' : null }, h('td', { class: 'long' }, x.o.banque), h('td', { class: 'n' }, pct(x.o.taux, 2)), h('td', { class: 'n' }, pct(x.p.taeg, 2)), h('td', { class: 'n' }, eur(x.p.total)), h('td', { class: 'n' }, eur(x.p.cout)), h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.banque}`, onclick: () => retirer(x.o.banque) }, 'Retirer'))))),
+    offres.length > 1 && h('ul', { class: 'leviers' }, liste.slice(1).map((x) => h('li', {}, h('strong', {}, `À demander à ${x.o.banque}`), h('span', {}, x.tauxCible != null ? `Un taux de ${pct(x.tauxCible, 2)} au lieu de ${pct(x.o.taux, 2)}, ou une assurance moins chère, pour s'aligner sur ${g.o.banque}.` : `Ses frais et son assurance sont trop élevés pour s'aligner par le taux seul : demandez une assurance externe.`))))].filter(Boolean);
 }

@@ -60,6 +60,10 @@ jobs:
           fi
       - name: Contrôler la vraisemblance des données
         run: python scripts/controler.py donnees
+      - name: Guetter un changement de niveau
+        id: veille
+        if: steps.collecte.outputs.faite == 'oui'
+        run: node scripts/veille.mjs donnees secours
       - name: Garder les données pour les prochaines publications
         if: steps.collecte.outputs.faite == 'oui'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -75,6 +79,7 @@ jobs:
         with: { name: secours, path: secours, retention-days: 3 }
     outputs:
       faite: ${{ steps.collecte.outputs.faite }}
+      alerte: ${{ steps.veille.outputs.alerte }}
 
   # Copie de secours des sources secondaires. Ce commit régulier évite aussi que GitHub
   # désactive la planification après 60 jours sans activité sur le dépôt.
@@ -100,6 +105,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write, actions: read }
     environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    outputs:
+      url: ${{ steps.d.outputs.page_url }}
     steps:
       # Si Pages est réglé sur « Deploy from a branch », GitHub publie aussi la racine du dépôt.
       # On passe après lui, pour que l'outil ait toujours le dernier mot.
@@ -122,3 +129,23 @@ jobs:
           done
           echo "::error::Le site en ligne n'est pas l'outil. Settings > Pages > Source doit être « GitHub Actions »."; exit 1
         env: { URL: '${{ steps.d.outputs.page_url }}' }
+
+  # Un ticket « Veille immobilière » : GitHub envoie un e-mail au propriétaire à chaque message.
+  alerter:
+    needs: [construire, publier]
+    if: ${{ !cancelled() && needs.construire.outputs.alerte == 'oui' && needs.publier.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: secours, path: secours }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROPRIO: ${{ github.repository_owner }}
+          SITE: ${{ needs.publier.outputs.url }}
+        run: |
+          printf '\n@%s, votre feu vert personnel : %s\n' "$PROPRIO" "$SITE" >> secours/veille-message.md
+          n=$(gh issue list --state open --json number,title --jq '[.[] | select(.title == "Veille immobilière")][0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file secours/veille-message.md
+          else gh issue create --title "Veille immobilière" --assignee "$PROPRIO" --body-file secours/veille-message.md; fi

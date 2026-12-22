@@ -49,6 +49,12 @@ export function financer(prix, o, H, regles) {
   return { notaire, frais, coutTotal: avant + frais, ...{ pret: pret({ capital, taux: H.taux, annees: H.annees, assurance: H.assurance, frais }) } };
 }
 
+/** Les quatre régimes fiscaux d'une location à ce prix, du plus rentable au moins rentable. */
+export function simulerLocation(prix, o, H, regles) {
+  const f = financer(prix, o, H, regles);
+  return meilleurRegime({ prix, fraisNotaire: f.notaire.total, travaux: H.travaux, meubles: 70 * o.surface, fraisBanque: f.frais, apport: H.apport, taux: H.taux, annees: H.annees, assurance: H.assurance, loyer: H.loyer, primeMeuble: 10, vacance: H.vacance, copro: H.copro, taxeFonciere: H.taxeFonciere, assurancePno: 150, gestion: H.gestion, entretien: 4, tmi: H.tmi, horizon: H.horizon, haussePrix: H.haussePrix, hausseLoyer: H.hausseLoyer }, regles);
+}
+
 export function analyser(o, fin, est, { commune, regles, meta }) {
   const H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer', F = financer(o.prix, o, H, regles);
   const valeur = est && { bas: est.bas * o.surface, milieu: est.mediane * o.surface, haut: est.haut * o.surface };
@@ -60,9 +66,9 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
   const revenusBanque = H.revenus == null ? null : H.revenus + (loc && H.loyer ? H.loyer * 0.7 : 0);
   r.effort = revenusBanque ? 100 * (F.pret.total + H.credits) / revenusBanque : null;
   if (loc && H.loyer) {
-    const base = (prix) => { const f = financer(prix, o, H, regles); return { prix, fraisNotaire: f.notaire.total, travaux: H.travaux, meubles: 70 * o.surface, fraisBanque: f.frais, apport: H.apport, taux: H.taux, annees: H.annees, assurance: H.assurance, loyer: H.loyer, primeMeuble: 10, vacance: H.vacance, copro: H.copro, taxeFonciere: H.taxeFonciere, assurancePno: 150, gestion: H.gestion, entretien: 4, tmi: H.tmi, horizon: H.horizon, haussePrix: H.haussePrix, hausseLoyer: H.hausseLoyer }; };
-    r.regimes = meilleurRegime(base(o.prix), regles); r.location = r.regimes[0];
-    r.limites.push({ nom: 'Rentabilité', aide: `trésorerie d'au moins ${e0(H.tresorerieMin)} par mois`, prix: prixMax((p) => meilleurRegime(base(p), regles).some((x) => x.valide && x.tresorerieAn1 >= H.tresorerieMin && x.tresorerieMois >= H.tresorerieMin), 3e6) });
+    const base = (prix) => simulerLocation(prix, o, H, regles);
+    r.regimes = base(o.prix); r.location = r.regimes[0];
+    r.limites.push({ nom: 'Rentabilité', aide: `trésorerie d'au moins ${e0(H.tresorerieMin)} par mois`, prix: prixMax((p) => base(p).some((x) => x.valide && x.tresorerieAn1 >= H.tresorerieMin && x.tresorerieMois >= H.tresorerieMin), 3e6) });
   } else if (!loc && H.loyer) {
     r.acheterLouer = acheterOuLouer({ pret: { capital: F.pret.capital, taux: H.taux, annees: H.annees, assurance: H.assurance }, apport: Math.min(H.apport, F.coutTotal), valeur: valeur ? Math.min(valeur.milieu, total) : total, chargesProprio: H.copro + H.taxeFonciere + total * 0.007, loyer: H.loyer, hausseLoyer: H.hausseLoyer, haussePrix: H.haussePrix, placement: 2.5, fraisRevente: 5 });
   }
@@ -71,6 +77,7 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
     const max = regles.credit.effortMax / 100 * revenusBanque - H.credits;
     r.limites.push({ nom: 'Banque', aide: `${regles.credit.effortMax} % d'endettement`, prix: max <= 0 ? 0 : prixMax((p) => financer(p, o, H, regles).pret.total <= max, 5e6) });
   }
+  if (!loc && fin.mensMax > 0) r.limites.push({ nom: 'Votre maximum', aide: `${e0(fin.mensMax)} par mois`, prix: prixMax((p) => financer(p, o, H, regles).pret.total <= fin.mensMax, 5e6) });
   if (r.limites.length) { r.limite = r.limites.reduce((a, b) => b.prix < a.prix ? b : a); r.plafond = Math.floor(r.limite.prix / 500) * 500; }
   // Bas de la fourchette, mais jamais plus de 8 % sous le plafond : trop basse, une offre n'est pas lue.
   if (valeur) r.offre = Math.max(0, Math.floor(Math.min(Math.max(valeur.bas - H.travaux, r.plafond * 0.92), r.plafond, o.prix) / 500) * 500);

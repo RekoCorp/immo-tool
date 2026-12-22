@@ -1,0 +1,62 @@
+// Votre projet face au marché : passe-t-il, et sinon qu'est-ce qui le fait passer ? Pur : testé sans navigateur.
+import { prixMax } from './finance.js';
+import { departement, financer, hypotheses, simulerLocation } from './analyse.js';
+import { distanceKm } from './estimation.js';
+import { VILLES } from './donnees.js';
+
+export const prixM2 = (c, type) => type === 'app' ? c.pa : c.pm;
+const ventes = (c, type) => type === 'app' ? c.na : c.nm;
+
+/** Coût mensuel net : mensualité pour habiter, ou somme à ajouter chaque mois pour louer. */
+function cout(prix, o, H, regles) {
+  if (o.projet !== 'louer') return financer(prix, o, H, regles).pret.total;
+  const r = simulerLocation(prix, o, H, regles).filter((x) => x.valide);
+  return r.length ? Math.min(...r.map((x) => -Math.min(x.tresorerieAn1, x.tresorerieMois))) : Infinity;
+}
+
+function dichotomie(ok, bas, haut, pas) {              // plus petite valeur qui convient
+  if (!ok(haut)) return null;
+  let a = bas, b = haut;
+  while (b - a > pas) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; }
+  return b;
+}
+
+export function evaluer(projet, fin, commune, { regles, meta }) {
+  const pm2 = commune && prixM2(commune, projet.type);
+  if (!pm2 || !(projet.surface > 0)) return null;
+  const prix = pm2 * projet.surface, o = { ...projet, code: commune.code, prix, projet: projet.but }, H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer';
+  if (loc && !H.loyer) return null;
+  const cible = loc ? fin.effortMax ?? 0 : fin.mensMax > 0 ? fin.mensMax : fin.revenus ? Math.max(0, fin.revenus * regles.credit.effortMax / 100 - H.credits) : null;
+  const actuel = cout(prix, o, H, regles), r = { prix, pm2, H, cout: actuel, cible, loc, o };
+  if (cible == null) return r;
+  const ok = (p, h = {}) => cout(p, o, { ...H, ...h }, regles) <= cible;
+  r.passe = actuel <= cible; r.ecart = actuel - cible;
+  r.proche = !r.passe && (loc ? r.ecart <= 75 : actuel <= cible * 1.1);
+  r.prixMax = prixMax((p) => ok(p), 5e6);
+  r.baisse = r.passe ? 0 : 100 * (1 - r.prixMax / prix);
+  r.surfaceMax = Math.floor(r.prixMax / pm2);
+  if (!r.passe) {
+    if (ok(prix, { taux: 0 })) { let a = 0, b = H.taux; while (b - a > 0.005) { const m = (a + b) / 2; if (ok(prix, { taux: m })) a = m; else b = m; } r.tauxMax = Math.floor(a * 100) / 100; }
+    r.apport = dichotomie((x) => ok(prix, { apport: x }), H.apport, prix * 1.2 + 5000, 100);
+    if (r.apport != null) { r.apport = Math.ceil(r.apport / 500) * 500; if (fin.epargne > 0) r.mois = Math.ceil((r.apport - H.apport) / fin.epargne); }
+    if (H.annees < regles.credit.dureeMax) r.duree = { annees: regles.credit.dureeMax, cout: cout(prix, o, { ...H, annees: regles.credit.dureeMax }, regles) };
+    // Scénario mixte : une négociation réaliste, puis le taux qu'il faudrait.
+    if (ok(prix * 0.92, { taux: 0 })) { let a = 0, b = H.taux; if (ok(prix * 0.92)) a = b; while (b - a > 0.005) { const m = (a + b) / 2; if (ok(prix * 0.92, { taux: m })) a = m; else b = m; } r.mixte = { prix: prix * 0.92, taux: Math.floor(a * 100) / 100 }; }
+  }
+  return r;
+}
+
+/** Villes proches où le même projet passe déjà aujourd'hui, de la plus proche à la plus lointaine. */
+export function ouCaPasse(projet, fin, commune, communes, ctx, { rayon = 40, combien = 8 } = {}) {
+  if (commune?.lat == null) return [];
+  return communes.filter((c) => c !== commune && !VILLES.has(c.code) && c.lat != null && c.pop >= 2000 && prixM2(c, projet.type) && ventes(c, projet.type) >= 15)
+    .map((c) => ({ c, km: distanceKm(commune.lat, commune.lon, c.lat, c.lon) })).filter((x) => x.km <= rayon).sort((a, b) => a.km - b.km).slice(0, 250)
+    .map((x) => ({ ...x, e: evaluer(projet, fin, x.c, ctx) })).filter((x) => x.e?.passe).slice(0, combien);
+}
+
+/** Mensualité du même projet au fil du temps : prix d'aujourd'hui ramenés au passé par l'indice national. */
+export function histoire(e, type, meta, regles) {
+  const idx = meta.indices[type], fin = idx[idx.length - 1][1], taux = new Map(meta.taux.map(([m, t]) => [`${m.slice(0, 4)}-T${Math.ceil(+m.slice(5) / 3)}`, t]));
+  return idx.filter(([q]) => taux.has(q) && q >= '2000').map(([q, v]) => [q, financer(e.prix * v / fin, e.o, { ...e.H, apport: e.H.apport * v / fin, taux: taux.get(q) }, regles).pret.total]);
+}
+export { departement };

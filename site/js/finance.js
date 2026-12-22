@@ -47,6 +47,21 @@ export function pret({ capital, taux, annees, assurance = 0, frais = 0 }) {
   };
 }
 
+/** Compare des offres de prêt et chiffre l'effort à demander aux moins bonnes. */
+export function comparerPrets(offres) {
+  const l = offres.map((o) => ({ o, p: pret(o) }));
+  const memes = l.every((x) => x.o.annees === l[0].o.annees && Math.abs(x.o.capital - l[0].o.capital) < 1);
+  l.sort((a, b) => memes ? a.p.cout - b.p.cout : a.p.taeg - b.p.taeg);
+  for (const x of l.slice(1)) {
+    const cible = (t) => memes ? pret({ ...x.o, taux: t }).cout <= l[0].p.cout : pret({ ...x.o, taux: t }).taeg <= l[0].p.taeg;
+    if (!cible(0)) continue;
+    let a = 0, b = x.o.taux;
+    for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (cible(m)) a = m; else b = m; }
+    x.tauxCible = Math.floor(a * 100) / 100;
+  }
+  return { memes, liste: l };
+}
+
 export function fraisAcquisition(prix, dep, { neuf = false, primo = false } = {}, r) {
   let brut = 0, bas = 0;
   for (const [haut, t] of r.notaire.tranches) {

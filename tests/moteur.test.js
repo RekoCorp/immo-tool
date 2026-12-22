@@ -177,3 +177,53 @@ test('indice local puis national', () => {
   const m = { indices: { app: 'FM' }, indicesLocaux: { D75: { app: 'paris' }, PR: { app: 'province' } } };
   assert.deepEqual(['75', '49', '69'].map((d) => indiceLocal(m, d, 'app')), ['paris', 'province', 'FM']);
 });
+
+const Pj = await import('../site/js/projet.js'), Ve = await import('../scripts/veille.mjs');
+const ville = { code: '49007', nom: 'Angers', lat: 47.47, lon: -0.55, pop: 157000, pa: 3150, na: 1700, pm: 3270, nm: 400, la: 14.6, lp: 16, lg: 13, lm: 12, zone: 'B1' };
+const proj = { but: 'habiter', type: 'app', surface: 60, pieces: 3 }, monFin = { apport: 20000, mensMax: 900, epargne: 500 };
+const c2 = { regles: R, meta };
+test('projet : chaque levier, appliqué seul, fait vraiment passer le projet', () => {
+  const e = Pj.evaluer(proj, monFin, ville, c2);
+  assert.equal(e.passe, false);
+  const avec = (p, f, v = ville) => Pj.evaluer({ ...proj, ...p }, { ...monFin, ...f }, v, c2);
+  assert.ok(avec({}, { taux: e.tauxMax }).passe, 'taux');
+  assert.ok(avec({}, { apport: e.apport }).passe, 'apport');
+  assert.ok(avec({ surface: e.surfaceMax }, {}).passe, 'surface');
+  assert.ok(avec({}, {}, { ...ville, pa: ville.pa * (1 - e.baisse / 100) - 5 }).passe, 'prix');
+  assert.ok(avec({}, { taux: e.mixte.taux }, { ...ville, pa: ville.pa * 0.92 }).passe, 'mixte');
+  assert.equal(e.mois, Math.ceil((e.apport - 20000) / 500));
+  assert.ok(!avec({}, { taux: e.tauxMax + 0.05 }).passe);
+});
+test('projet locatif : le prix maximal respecte l’effort accepté', () => {
+  const e = Pj.evaluer({ ...proj, but: 'louer' }, { ...monFin, effortMax: 150 }, ville, c2);
+  assert.ok(e.loc && e.prixMax > 0 && !e.passe);
+  assert.ok(Pj.evaluer({ ...proj, but: 'louer' }, { ...monFin, effortMax: 150 }, { ...ville, pa: e.prixMax / 60 - 5 }, c2).cout <= 151);
+});
+test('projet : sans budget, on chiffre sans juger ; sans prix, on se tait', () => {
+  assert.equal(Pj.evaluer(proj, {}, ville, c2).cible, null);
+  assert.equal(Pj.evaluer(proj, monFin, { ...ville, pa: null }, c2), null);
+});
+test('villes où ça passe : proches, abordables, triées par distance', () => {
+  const v = (nom, lat, pa) => ({ ...ville, code: nom, nom, lat, pa });
+  const l = Pj.ouCaPasse(proj, monFin, ville, [ville, v('loin', 49, 1500), v('chère', 47.5, 4000), v('b', 47.7, 1500), v('a', 47.55, 1600)], c2);
+  assert.deepEqual(l.map((x) => x.c.nom), ['a', 'b']);
+});
+test('offres de prêt : la meilleure, et le taux à demander à l’autre', () => {
+  const r = F.comparerPrets([{ banque: 'A', capital: 200000, taux: 3.9, annees: 25, assurance: 0.12, frais: 2500 }, { banque: 'B', capital: 200000, taux: 3.7, annees: 25, assurance: 0.36, frais: 2500 }]);
+  assert.equal(r.liste[0].o.banque, 'A');                 // taux affiché plus haut, mais moins cher au total
+  const b = r.liste[1];
+  assert.ok(F.pret({ ...b.o, taux: b.tauxCible }).cout <= r.liste[0].p.cout);
+  assert.ok(F.pret({ ...b.o, taux: b.tauxCible + 0.02 }).cout > r.liste[0].p.cout);
+});
+test('veille : alerte au changement de niveau, pas au moindre frémissement', () => {
+  const av = { score: 62, niveau: 'proche', date: '2026-12-22' };
+  assert.equal(Ve.changement(62, null).cle, 'proche');
+  assert.equal(Ve.changement(66, av), null);
+  assert.equal(Ve.changement(68, av).cle, 'ouvert');
+  assert.equal(Ve.changement(43, av), null);
+  assert.equal(Ve.changement(41, av).cle, 'patience');
+});
+test('offre : le budget mensuel personnel devient une limite', () => {
+  const a = analyser(offre, { apport: 20000, mensMax: 700 }, est, ctx);
+  assert.equal(a.limite.nom, 'Votre maximum');
+});

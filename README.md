@@ -15,7 +15,7 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 
 | Écran | Question |
 |---|---|
-| Marché | Est-ce le moment d'acheter ? Prix et taux depuis 1970, six signaux |
+| Marché | Mon projet passe-t-il ? Sinon, quels leviers, quelles villes voisines ? Score national de 0 à 100 |
 | Offre | Le prix est-il bon ? Quel est mon plafond ? Quelle première offre ? Quels points bloquent ? |
 | Villes | Où acheter ? Comment évoluent les prix, par mois, trimestre, année ? Pourquoi ? |
 | Prêt | Mon taux est-il bon ? Combien coûte le crédit, sur quelle durée, combien puis-je emprunter ? |
@@ -35,6 +35,11 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 | Loyers | Carte des loyers, ANIL | annuel |
 | Logements vacants, zonage ABC, taxe foncière | data.gouv.fr, DGFiP | annuel |
 | Adresse, risques, DPE | IGN, Géorisques, ADEME | en direct, depuis le navigateur |
+
+## Alerte
+
+Chaque mardi, le score national est comparé au précédent. S'il change de niveau, le ticket « Veille immobilière »
+reçoit un message et GitHub prévient le propriétaire par e-mail. Aucune donnée personnelle n'y figure.
 
 ## Entretien
 

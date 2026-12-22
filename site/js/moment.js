@@ -26,6 +26,45 @@ export function prixSurRevenu({ igedd }) {
 /** Baisse de prix qui compense une hausse de taux, à mensualité égale. */
 export const baisseEquivalente = (taux, hausse, annees = 25) => 100 * (1 - capitalPour(1, taux + hausse, annees * 12) / capitalPour(1, taux, annees * 12));
 
+const borne = (x) => Math.max(0, Math.min(100, x));
+const decale = (p, n) => { let a = +p.slice(0, 4), t = +p.slice(6) + n; while (t < 1) { a--; t += 4; } while (t > 4) { a++; t -= 4; } return `${a}-T${t}`; };
+
+export const NIVEAUX = [
+  { cle: 'ouvert', min: 65, nom: 'Fenêtre ouverte' }, { cle: 'proche', min: 45, nom: 'On s’en approche' }, { cle: 'patience', min: 0, nom: 'Patience active' },
+];
+export const niveau = (score) => NIVEAUX.find((n) => score >= n.min);
+
+/**
+ * Score d'opportunité de 0 à 100, mois par mois depuis 2000.
+ * 60 % pouvoir d'achat (surface finançable, entre le pire et le meilleur niveau connus),
+ * 20 % négociation (prix sur un an), 20 % crédit (taux sur six mois).
+ */
+export function scoreHistorique(meta, marche) {
+  const idx = new Map(meta.indices.ensemble), fin = dernier(meta.indices.ensemble)[0], m2 = new Map(marche.prix.serie.map((p) => [p[0], p[1]]));
+  const { revenu, menages, duree } = marche.igedd, R = new Map(revenu), M = new Map(menages), Du = new Map(duree), lire = (m, a) => m.get(a) ?? dernier([...m])[1], l = [];
+  meta.taux.forEach(([mois, t], i) => {
+    const vrai = `${mois.slice(0, 4)}-T${Math.ceil(+mois.slice(5) / 3)}`, q = vrai > fin ? fin : vrai, avant = idx.get(decale(q, -4)), a = +mois.slice(0, 4);
+    if (i < 6 || !avant || !idx.has(q)) return;
+    l.push({ mois, taux: t, prix1: 100 * (idx.get(q) / avant - 1), dt: t - meta.taux[i - 6][1], surface: capitalPour(lire(R, a) * 1e9 / (lire(M, a) * 1e3) / 12 * 0.35, t, lire(Du, a) * 12) / m2.get(q) });
+  });
+  const s = l.map((x) => x.surface), bas = Math.min(...s), haut = Math.max(...s);
+  for (const x of l) {
+    x.achat = borne(100 * (x.surface - bas) / (haut - bas)); x.nego = borne(50 - 10 * x.prix1); x.credit = borne(50 - 100 * x.dt);
+    x.score = Math.round(0.6 * x.achat + 0.2 * x.nego + 0.2 * x.credit);
+  }
+  return l;
+}
+
+/** Ce que les prix, inflation déduite, ont fait dans les 5 ans qui ont suivi chaque niveau de score. */
+export function epreuve(histo, marche) {
+  const reel = new Map(marche.prix.serie.filter((p) => p[0] <= marche.prix.eurosDe).map((p) => [p[0], p[2]])), g = { haut: [], bas: [] };
+  for (const x of histo) {
+    const q = `${x.mois.slice(0, 4)}-T${Math.ceil(+x.mois.slice(5) / 3)}`, a = reel.get(q), b = reel.get(decale(q, 20));
+    if (a && b) (x.score >= 60 ? g.haut : x.score < 40 ? g.bas : []).push(100 * (b / a - 1));
+  }
+  return { haut: g.haut.length ? moyenne(g.haut) : null, bas: g.bas.length ? moyenne(g.bas) : null };
+}
+
 const sens = (v, bon, mauvais) => bon < mauvais ? (v <= bon ? 1 : v >= mauvais ? -1 : 0) : (v >= bon ? 1 : v <= mauvais ? -1 : 0);
 
 export function indicateurs(meta, marche) {

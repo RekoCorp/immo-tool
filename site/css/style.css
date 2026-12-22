@@ -91,3 +91,9 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 @media (max-width: 30rem) { .signaux li { grid-template-columns: 1fr; gap: .125rem; } nav a { padding: .75rem .125rem; font-size: .9375rem; } }
 
 .deux { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+
+.feu { border-left: .5rem solid var(--encre2); padding: .25rem 0 .25rem 1rem; } .feu.vert { border-color: var(--bon); } .feu.orange { border-color: var(--jaune); }
+.leviers { list-style: none; margin: 0; padding: 0; display: grid; } .leviers li { padding: .75rem 0; border-top: 1px solid var(--filet); } .leviers strong { display: block; font-size: 1.0625rem; }
+.plan { margin: 0; padding-left: 1.5rem; display: grid; gap: .5rem; } .plan li::marker { font-weight: 700; }
+.historique > summary { font-size: 1.375rem; font-weight: 650; font-stretch: 112%; } .historique { border-top: 2px solid var(--encre); padding-top: .5rem; }
+.repli > summary { font-size: 1.125rem; font-weight: 650; }

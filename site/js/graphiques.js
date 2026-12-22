@@ -113,3 +113,18 @@ export function carte(communes, valeur, choisir) {
   const etiquettes = [`moins de ${nb(bornes[0])} €`, ...[0, 1, 2].map((i) => `${nb(bornes[i])} à ${nb(bornes[i + 1])} €`), `plus de ${nb(bornes[3])} €`];
   return h('div', {}, c, metro.length > 4 && h('p', { class: 'legende' }, etiquettes.map((t, i) => h('span', {}, h('i', { class: `carre r${i + 1}` }), t))));
 }
+
+/** Réglette du score national : trois zones graduées et le curseur du jour. */
+export function jauge(score, n) {
+  const boite = h('div', { class: 'graphe' });
+  const f = (L) => {
+    const y = 34, m = 8, X = (v) => m + (L - 2 * m) * v / 100, zones = [[0, 45, 'Patience', 'r1'], [45, 65, 'Approche', 'r2'], [65, 100, 'Fenêtre ouverte', 'r3']];
+    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} 92`, height: 92, role: 'img', 'aria-label': `Score national : ${score} sur 100, ${n.nom}` },
+      zones.map(([a, b, t, c]) => [s('rect', { x: X(a), width: X(b) - X(a) - 2, y: y - 22, height: 22, fill: `var(--${c})` }), s('text', { x: X((a + b) / 2), y: y + 48, 'text-anchor': 'middle' }, t)]),
+      s('line', { x1: X(0), x2: X(100), y1: y, y2: y, stroke: 'var(--encre)', 'stroke-width': 2 }),
+      Array.from({ length: 11 }, (_, i) => s('line', { x1: X(i * 10), x2: X(i * 10), y1: y, y2: y + (i % 5 ? 5 : 9), stroke: 'var(--encre)', 'stroke-width': 1.5 })),
+      s('line', { x1: X(score), x2: X(score), y1: y - 28, y2: y + 6, stroke: 'var(--jaune)', 'stroke-width': 3 }), s('path', { d: `M${X(score)} ${y + 3}l9 15h-18z`, fill: 'var(--jaune)', stroke: 'var(--encre)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' })));
+  };
+  rendre.set(boite, f); observateur.observe(boite);
+  return boite;
+}
