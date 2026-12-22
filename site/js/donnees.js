@@ -1,4 +1,6 @@
 // Accès aux données : fichiers du site (rafraîchis chaque mois) et services publics interrogés en direct.
+import { completerVilles } from './projet.js';
+
 const cache = new Map();
 function json(chemin) {
   if (!cache.has(chemin)) cache.set(chemin, fetch(chemin).then((r) => { if (r.status === 404) return null; if (!r.ok) throw new Error(`${chemin} : ${r.status}`); return r.json(); }).catch((e) => { cache.delete(chemin); throw e; }));
@@ -11,6 +13,7 @@ export async function demarrer() {
   if (!meta || !c) throw new Error('données absentes');
   D.meta = meta; D.regles = regles; D.reperes = reperes;
   D.communes = c.lignes.map((l) => { const o = {}; c.colonnes.forEach((k, i) => { o[k] = l[i]; }); o.cle = simplifier(o.nom); return o; });
+  completerVilles(D.communes);
   D.parCode = new Map(D.communes.map((x) => [x.code, x]));
 }
 export const marche = () => json('data/marche.json');

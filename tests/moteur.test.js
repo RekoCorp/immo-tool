@@ -227,3 +227,13 @@ test('offre : le budget mensuel personnel devient une limite', () => {
   const a = analyser(offre, { apport: 20000, mensMax: 700 }, est, ctx);
   assert.equal(a.limite.nom, 'Votre maximum');
 });
+
+test('la banque peut refuser un projet que le confort accepte', async () => {
+  const { evaluer } = await import('../site/js/projet.js'), { readFileSync } = await import('node:fs');
+  const regles = JSON.parse(readFileSync(new URL('../site/regles.json', import.meta.url))), meta = { taux: [['2026-10', 3.4]], genere: '2026-12-22' };
+  const c = { code: '44109', pa: 3500, pm: 4000, la: 14, lp: 16, lg: 13, lm: 14, zone: 'A' }, p = { but: 'habiter', type: 'app', surface: 45, pieces: 2 }, f = { mensMax: 900, apport: 15000 };
+  const sans = evaluer(p, f, c, { regles, meta }), avec = evaluer(p, { ...f, revenus: 1800 }, c, { regles, meta });
+  assert.equal(sans.passe, true); assert.ok(sans.resiste >= 3.4);
+  assert.equal(avec.passe, false); assert.equal(avec.frein, 'banque'); assert.equal(avec.cible, 630);
+  assert.equal(evaluer({ ...p, but: 'louer' }, f, c, { regles, meta }).surfaceMax, null);
+});

@@ -4,6 +4,16 @@ import { departement, financer, hypotheses, simulerLocation } from './analyse.js
 import { distanceKm } from './estimation.js';
 import { VILLES } from './donnees.js';
 
+/** Paris, Lyon et Marseille : les loyers sont publiés par arrondissement, on en tire la moyenne pondérée par la population. */
+export function completerVilles(communes) {
+  for (const [ville, debut] of [['75056', '751'], ['69123', '6938'], ['13055', '132']]) {
+    const c = communes.find((x) => x.code === ville), arr = communes.filter((x) => x.code.startsWith(debut) && x.pop > 0);
+    if (!c || !arr.length) continue;
+    for (const k of ['la', 'lp', 'lg', 'lm']) { const l = arr.filter((x) => x[k] > 0), p = l.reduce((t, x) => t + x.pop, 0); if (c[k] == null && p) c[k] = l.reduce((t, x) => t + x[k] * x.pop, 0) / p; }
+  }
+  return communes;
+}
+
 export const prixM2 = (c, type) => type === 'app' ? c.pa : c.pm;
 const ventes = (c, type) => type === 'app' ? c.na : c.nm;
 
@@ -22,26 +32,37 @@ function dichotomie(ok, bas, haut, pas) {              // plus petite valeur qui
 }
 
 export function evaluer(projet, fin, commune, { regles, meta }) {
-  const pm2 = commune && prixM2(commune, projet.type);
+  const pm2 = projet.pm2 > 0 ? projet.pm2 : commune && prixM2(commune, projet.type);
   if (!pm2 || !(projet.surface > 0)) return null;
   const prix = pm2 * projet.surface, o = { ...projet, code: commune.code, prix, projet: projet.but }, H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer';
   if (loc && !H.loyer) return null;
-  const cible = loc ? fin.effortMax ?? 0 : fin.mensMax > 0 ? fin.mensMax : fin.revenus ? Math.max(0, fin.revenus * regles.credit.effortMax / 100 - H.credits) : null;
-  const actuel = cout(prix, o, H, regles), r = { prix, pm2, H, cout: actuel, cible, loc, o };
+  // Deux juges : votre confort, et la banque dès que les revenus sont connus. Il faut passer les deux.
+  const banque = fin.revenus > 0 ? Math.max(0, (fin.revenus + (loc ? H.loyer * 0.7 : 0)) * regles.credit.effortMax / 100 - H.credits) : null;
+  const confort = loc ? fin.effortMax ?? 0 : fin.mensMax > 0 ? fin.mensMax : null, cible = loc ? confort : confort != null && banque != null ? Math.min(confort, banque) : confort ?? banque;
+  const actuel = cout(prix, o, H, regles), mens = financer(prix, o, H, regles).pret.total, r = { prix, pm2, H, cout: actuel, mens, cible, banque, loc, o };
+  r.frein = banque != null && (loc ? mens > banque : cible === banque && cible !== confort) ? 'banque' : 'confort';
+  r.complet = loc || !H.loyer ? null : mens + (H.copro + H.taxeFonciere) / 12;
   if (cible == null) return r;
-  const ok = (p, h = {}) => cout(p, o, { ...H, ...h }, regles) <= cible;
-  r.passe = actuel <= cible; r.ecart = actuel - cible;
+  const ok = (p, h = {}) => { const k = { ...H, ...h }; return cout(p, o, k, regles) <= cible && (banque == null || financer(p, o, k, regles).pret.total <= banque); };
+  r.passe = ok(prix); r.ecart = loc && actuel <= cible ? Math.max(0, mens - (banque ?? mens)) : actuel - cible;
   r.proche = !r.passe && (loc ? r.ecart <= 75 : actuel <= cible * 1.1);
   r.prixMax = prixMax((p) => ok(p), 5e6);
   r.baisse = r.passe ? 0 : 100 * (1 - r.prixMax / prix);
-  r.surfaceMax = Math.floor(r.prixMax / pm2);
+  r.surfaceMax = loc ? null : Math.floor(r.prixMax / pm2);   // en location, le loyer baisse avec la surface : ce n'est pas un levier
+  if (r.passe) { let a = H.taux, b = 15; while (b - a > 0.005) { const m = (a + b) / 2; if (ok(prix, { taux: m })) a = m; else b = m; } r.resiste = Math.floor(a * 100) / 100; }
   if (!r.passe) {
     if (ok(prix, { taux: 0 })) { let a = 0, b = H.taux; while (b - a > 0.005) { const m = (a + b) / 2; if (ok(prix, { taux: m })) a = m; else b = m; } r.tauxMax = Math.floor(a * 100) / 100; }
     r.apport = dichotomie((x) => ok(prix, { apport: x }), H.apport, prix * 1.2 + 5000, 100);
     if (r.apport != null) { r.apport = Math.ceil(r.apport / 500) * 500; if (fin.epargne > 0) r.mois = Math.ceil((r.apport - H.apport) / fin.epargne); }
-    if (H.annees < regles.credit.dureeMax) r.duree = { annees: regles.credit.dureeMax, cout: cout(prix, o, { ...H, annees: regles.credit.dureeMax }, regles) };
+    if (H.annees < regles.credit.dureeMax) r.duree = { annees: regles.credit.dureeMax, cout: cout(prix, o, { ...H, annees: regles.credit.dureeMax }, regles), passe: ok(prix, { annees: regles.credit.dureeMax }) };
     // Scénario mixte : une négociation réaliste, puis le taux qu'il faudrait.
     if (ok(prix * 0.92, { taux: 0 })) { let a = 0, b = H.taux; if (ok(prix * 0.92)) a = b; while (b - a > 0.005) { const m = (a + b) / 2; if (ok(prix * 0.92, { taux: m })) a = m; else b = m; } r.mixte = { prix: prix * 0.92, taux: Math.floor(a * 100) / 100 }; }
+  }
+  // Une maison hors de portée peut l'être en appartement, à surface égale.
+  const autre = projet.type === 'mai' ? 'app' : 'mai';
+  if (!r.passe && !loc && projet.type === 'mai' && !projet.pm2 && commune && prixM2(commune, autre) && !projet.sansAutre) {
+    const x = evaluer({ ...projet, type: autre, sansAutre: true }, fin, commune, { regles, meta });
+    if (x?.passe) r.autreType = x;
   }
   return r;
 }
@@ -51,7 +72,7 @@ export function ouCaPasse(projet, fin, commune, communes, ctx, { rayon = 40, com
   if (commune?.lat == null) return [];
   return communes.filter((c) => c !== commune && !VILLES.has(c.code) && c.lat != null && c.pop >= 2000 && prixM2(c, projet.type) && ventes(c, projet.type) >= 15)
     .map((c) => ({ c, km: distanceKm(commune.lat, commune.lon, c.lat, c.lon) })).filter((x) => x.km <= rayon).sort((a, b) => a.km - b.km).slice(0, 250)
-    .map((x) => ({ ...x, e: evaluer(projet, fin, x.c, ctx) })).filter((x) => x.e?.passe).slice(0, combien);
+    .map((x) => ({ ...x, e: evaluer({ ...projet, pm2: null }, fin, x.c, ctx) })).filter((x) => x.e?.passe).slice(0, combien);
 }
 
 /** Mensualité du même projet au fil du temps : prix d'aujourd'hui ramenés au passé par l'indice national. */

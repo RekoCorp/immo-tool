@@ -97,3 +97,4 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .plan { margin: 0; padding-left: 1.5rem; display: grid; gap: .5rem; } .plan li::marker { font-weight: 700; }
 .historique > summary { font-size: 1.375rem; font-weight: 650; font-stretch: 112%; } .historique { border-top: 2px solid var(--encre); padding-top: .5rem; }
 .repli > summary { font-size: 1.125rem; font-weight: 650; }
+.suite { display: inline-block; padding: .75rem 1rem; background: var(--jaune); color: #14304a; font-weight: 650; text-decoration: none; border-radius: 3px; }

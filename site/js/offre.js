@@ -6,6 +6,12 @@ import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };
 export const fin = memoire.lire('fin', {});
+/** Reprend le projet de la page Marché, sans effacer une annonce déjà saisie du même type. */
+export function preparerOffre(p) {
+  if (o.type !== p.type || o.projet !== p.but) for (const k of Object.keys(o)) delete o[k];
+  Object.assign(o, { type: p.type, projet: p.but, surface: o.surface ?? p.surface, pieces: o.pieces ?? p.pieces });
+  memoire.ecrire('offre', o);
+}
 const sauver = () => { memoire.ecrire('offre', o); memoire.ecrire('fin', fin); };
 export const DPE = [['', 'Inconnu'], ...'ABCDEFG'.split('').map((x) => [x, x])];
 export const TMI = [['0', '0 %'], ['11', '11 %'], ['30', '30 %'], ['41', '41 %'], ['45', '45 %']];
@@ -23,6 +29,8 @@ export function vueOffre() {
   let ventes = null, est = null, cleVentes = '', tour = 0, lance = false, minuterie;
   const change = () => { sauver(); if (lance) { clearTimeout(minuterie); minuterie = setTimeout(() => calculer(false), 350); } };
   const redessiner = () => { change(); dessiner(); };
+
+  if (!o.code && !o.surface) { const p = memoire.lire('projet', {}); if (p.surface > 0) preparerOffre({ ...p, type: p.type ?? 'app', but: p.but ?? 'habiter' }); }
 
   function dessiner() {
     const c = D.parCode.get(o.code), H = hypotheses(o, fin, c, D.meta), loc = o.projet === 'louer', ouvert = [...forme.querySelectorAll('details')].map((d) => d.open);

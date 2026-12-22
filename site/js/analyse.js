@@ -96,7 +96,7 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
   if (r.location && r.location.tresorerieMois < H.tresorerieMin) alerte('attention', `Il faut ajouter ${e0(-r.location.tresorerieMois)} par mois`, `En moyenne sur ${H.horizon} ans, le loyer ne couvre pas crédit, charges et impôts.`);
   if (r.acheterLouer) {
     const b = r.acheterLouer.bascule;
-    if (b == null || b > H.horizon) alerte('attention', b == null ? 'Louer reste plus avantageux pendant 30 ans' : `Acheter devient gagnant après ${b} ans`, `Vous prévoyez d'y rester ${H.horizon} ans. Une revente trop tôt ne rembourse pas les frais d'achat.`);
+    if (b == null || b > H.horizon) alerte('attention', b == null ? 'Rester locataire coûte moins cher, même après 30 ans' : `Acheter devient gagnant après ${b} ans`, b == null ? 'À ces prix et à ce taux, acheter est un choix de vie plus que de placement. Un prix plus bas ou un apport plus élevé change la réponse.' : `Vous prévoyez d'y rester ${H.horizon} ans. Une revente trop tôt ne rembourse pas les frais d'achat.`);
     else alerte('bon', `Acheter devient gagnant après ${b} an${b > 1 ? 's' : ''}`, `Vous prévoyez d'y rester ${H.horizon} ans, comparé à une location équivalente à ${e0(H.loyer)} par mois.`);
   }
   if (commune) {

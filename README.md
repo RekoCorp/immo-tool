@@ -41,6 +41,12 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 Chaque mardi, le score national est comparé au précédent. S'il change de niveau, le ticket « Veille immobilière »
 reçoit un message et GitHub prévient le propriétaire par e-mail. Aucune donnée personnelle n'y figure.
 
+## Clients témoins
+
+Avant chaque mise en ligne, `scripts/clients.mjs` rejoue cinq profils fictifs sur les vraies données : première acheteuse,
+famille, bailleur, petit budget, couple proche de la retraite. Si un levier affiché ne fait pas vraiment passer le projet,
+la publication s'arrête et la version précédente reste en ligne.
+
 ## Entretien
 
 Le taux d'usure se met à jour à la main chaque trimestre dans `secours/usure.json` : la Banque de France
