@@ -83,6 +83,10 @@ test('verdict : les cinq cas', () => {
   assert.deepEqual([150000, 190000, 204000, 215000, 250000].map(v), ['suspect', 'bon', 'bon', 'negocier', 'cher']);
   assert.equal(analyser(offre, {}, null, ctx).verdict.cle, 'inconnu');
 });
+test('première offre crédible : au plus 8 % sous le plafond', () => {
+  const a = analyser(offre, {}, { ...est, bas: 2000 }, ctx);
+  assert.equal(a.offre, 187500);
+});
 test('les travaux comptent dans le prix', () => assert.equal(analyser({ ...offre, travaux: 40000 }, {}, est, ctx).verdict.cle, 'cher'));
 test('le plafond est la plus basse des limites et respecte 35 %', () => {
   const fin = { revenus: 3000, apport: 20000 }, a = analyser(offre, fin, est, ctx), banque = a.limites.find((l) => l.nom === 'Banque');

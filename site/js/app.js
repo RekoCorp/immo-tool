@@ -18,7 +18,7 @@ function aller(premier) {
 try {
   await demarrer();
   const ko = D.meta.sources.filter((x) => x.etat !== 'ok').length;
-  document.getElementById('fraicheur').append(`Données du ${periode(D.meta.genere)}, ventes connues jusqu'au ${periode(D.meta.dvfFin)}${ko ? `, ${ko} source${ko > 1 ? 's' : ''} en panne` : ''}. `, h('a', { href: '#donnees' }, 'Sources et limites'));
+  document.getElementById('fraicheur').append(`Données du ${periode(D.meta.genere)}, ventes connues jusqu'au ${periode(D.meta.dvfFin)}${ko ? `, ${ko} source${ko > 1 ? 's' : ''} à vérifier` : ''}. `, h('a', { href: '#donnees' }, 'Sources et limites'));
   addEventListener('hashchange', aller);
   document.querySelector('.evitement').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
   aller(true);

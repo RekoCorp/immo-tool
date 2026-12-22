@@ -64,7 +64,8 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
     r.limites.push({ nom: 'Banque', aide: `${regles.credit.effortMax} % d'endettement`, prix: max <= 0 ? 0 : prixMax((p) => financer(p, o, H, regles).pret.total <= max, 5e6) });
   }
   if (r.limites.length) { r.limite = r.limites.reduce((a, b) => b.prix < a.prix ? b : a); r.plafond = Math.floor(r.limite.prix / 500) * 500; }
-  if (valeur) r.offre = Math.max(0, Math.floor(Math.min(valeur.bas - H.travaux, r.plafond ?? Infinity, o.prix) / 500) * 500);
+  // Bas de la fourchette, mais jamais plus de 8 % sous le plafond : trop basse, une offre n'est pas lue.
+  if (valeur) r.offre = Math.max(0, Math.floor(Math.min(Math.max(valeur.bas - H.travaux, r.plafond * 0.92), r.plafond, o.prix) / 500) * 500);
 
   // --- points à traiter
   const g = regles.dpe.interdictions, annee = new Date(meta.genere).getFullYear();
