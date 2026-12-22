@@ -35,8 +35,10 @@ export function chercherCommune(q) {
     .sort((a, b) => (b.cle === m) - (a.cle === m) || b.pop - a.pop).slice(0, 8).map((c) => ({ ...c, label: `${c.nom} (${c.dep})` }));
 }
 
-async function direct(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+async function direct(url, essais = 2) {
+  let r;
+  try { r = await fetch(url, { signal: AbortSignal.timeout(12000) }); if (r.status >= 500) throw new Error(r.status); }
+  catch (e) { if (essais > 1) { await new Promise((f) => setTimeout(f, 1200)); return direct(url, essais - 1); } throw e; }
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }

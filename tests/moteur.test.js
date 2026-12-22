@@ -68,6 +68,12 @@ test('estimation : retrouve un marché à deux quartiers et mesure son erreur', 
   assert.ok(e.erreur < 8 && e.confiance === 'bonne');
   assert.ok(e.comparables.every((c) => c.pm2 > 4000));
 });
+test('estimation : une vente en famille ne tire pas le prix', () => {
+  const v = Array.from({ length: 40 }, (_, k) => [`2025-0${1 + k % 9}-10`, 150000 + k * 500, 50, 2, 0, 45.75, 4.85, 'X']);
+  const e = estimer([...v, ['2025-09-20', 40000, 50, 2, 0, 45.75, 4.85, 'Famille']], { type: 'app', surface: 50, pieces: 2, lat: 45.75, lon: 4.85 }, []);
+  assert.equal(e.ecartees, 1);
+  assert.ok(e.comparables.every((c) => c.pm2 > 2900) && e.bas > 2900);
+});
 test('estimation : refuse de conclure sur trop peu de ventes', () => assert.equal(estimer([['2025-01-01', 1e5, 50, 2, 0, 45, 4, 'x']], { type: 'app', surface: 50, lat: 45, lon: 4 }, []), null));
 
 import { analyser, financer, hypotheses } from '../site/js/analyse.js';

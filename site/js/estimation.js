@@ -53,8 +53,13 @@ function calcul(ventes, c, corr, jour) {
     if (choix.effectif >= 15) break;
   }
   if (!choix || choix.l.length < 5) return null;
-  const xs = choix.l.map((x) => [x.pm2, x.p]).sort((a, b) => a[0] - b[0]);
-  return { bas: quantile(xs, 0.25), mediane: quantile(xs, 0.5), haut: quantile(xs, 0.75), effectif: choix.effectif, portee, retenues: choix.l };
+  // Moins de la moitié ou plus du double du prix local : vente en famille, de parts, d'un viager ou bien d'exception.
+  const tri = (l) => l.map((x) => [x.pm2, x.p]).sort((a, b) => a[0] - b[0]), centre = quantile(tri(choix.l), 0.5);
+  const gardees = choix.l.filter((x) => x.pm2 >= centre * 0.5 && x.pm2 <= centre * 2), ecartees = choix.l.length - gardees.length;
+  if (gardees.length < 5) return null;
+  choix.l = gardees;
+  const xs = tri(gardees);
+  return { bas: quantile(xs, 0.25), mediane: quantile(xs, 0.5), haut: quantile(xs, 0.75), effectif: choix.effectif, portee, retenues: choix.l, ecartees };
 }
 
 /**
@@ -68,6 +73,7 @@ export function estimer(ventes, c, indice) {
   if (!e) return null;
   // Second calcul, volontairement différent : médiane simple des 15 ventes récentes les plus proches.
   const proches = ventes.filter((v) => jour - Date.parse(v[0]) < 730 * 864e5 && v[2] / c.surface > 0.67 && v[2] / c.surface < 1.5 && (c.lat == null || v[5] != null))
+    .filter((v) => { const x = v[1] / v[2] * corr(v[0]); return x >= e.mediane * 0.5 && x <= e.mediane * 2; })
     .map((v) => [c.lat == null ? Math.abs(Math.log(v[2] / c.surface)) : distanceKm(c.lat, c.lon, v[5], v[6]), v[1] / v[2] * corr(v[0])]).sort((a, b) => a[0] - b[0]).slice(0, 15).map((x) => x[1]).sort((a, b) => a - b);
   const seconde = proches.length >= 7 ? proches[Math.floor(proches.length / 2)] : null, divergence = seconde ? 100 * (seconde / e.mediane - 1) : null;
   const top = [...e.retenues].sort((a, b) => b.p - a.p);
