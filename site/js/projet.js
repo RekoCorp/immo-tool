@@ -1,8 +1,9 @@
 // Votre projet face au marché : passe-t-il, et sinon qu'est-ce qui le fait passer ? Pur : testé sans navigateur.
 import { prixMax } from './finance.js';
-import { departement, financer, hypotheses, simulerLocation } from './analyse.js';
+import { financer, hypotheses, simulerLocation } from './analyse.js';
 import { distanceKm } from './estimation.js';
-import { VILLES } from './donnees.js';
+
+export const VILLES = new Set(['75056', '69123', '13055']);   // découpées en arrondissements
 
 /** Paris, Lyon et Marseille : les loyers sont publiés par arrondissement, on en tire la moyenne pondérée par la population. */
 export function completerVilles(communes) {
@@ -80,4 +81,3 @@ export function histoire(e, type, meta, regles) {
   const idx = meta.indices[type], fin = idx[idx.length - 1][1], taux = new Map(meta.taux.map(([m, t]) => [`${m.slice(0, 4)}-T${Math.ceil(+m.slice(5) / 3)}`, t]));
   return idx.filter(([q]) => taux.has(q) && q >= '2000').map(([q, v]) => [q, financer(e.prix * v / fin, e.o, { ...e.H, apport: e.H.apport * v / fin, taux: taux.get(q) }, regles).pret.total]);
 }
-export { departement };

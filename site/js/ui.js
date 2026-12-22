@@ -20,7 +20,6 @@ export const s = (tag, attrs, ...enfants) => creer(document.createElementNS(SVG,
 const f0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 export const nb = (x) => f0.format(x);
 export const eur = (x) => x == null ? '–' : `${f0.format(Math.round(x) || 0).replace('-', '−')} €`;
-export const rond = (x, pas = 500) => Math.round(x / pas) * pas;
 export const pct = (x, d = 1) => x == null ? '–' : `${x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })} %`;
 export const evo = (x) => x == null ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${pct(Math.abs(x))}`;
 export const lireNombre = (v) => { const x = parseFloat(String(v ?? '').replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.')); return Number.isFinite(x) ? x : null; };

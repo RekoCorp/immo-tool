@@ -1,5 +1,5 @@
 // Transforme une offre, une estimation et des règles en décision. Pur : testé sans navigateur.
-import { pret, capitalPour, fraisAcquisition, meilleurRegime, acheterOuLouer, prixMax, REGIMES } from './finance.js';
+import { pret, fraisAcquisition, meilleurRegime, acheterOuLouer, prixMax } from './finance.js';
 
 export const departement = (code) => code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
 export const loyerM2 = (c, type, pieces) => !c ? null : type === 'mai' ? c.lm : pieces > 0 && pieces <= 2 ? c.lp ?? c.la : pieces >= 3 ? c.lg ?? c.la : c.la;
@@ -127,4 +127,3 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
   }
   return r;
 }
-export { REGIMES, capitalPour };

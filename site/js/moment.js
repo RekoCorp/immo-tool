@@ -80,13 +80,3 @@ export function indicateurs(meta, marche) {
     { cle: 'revenu', nom: 'Prix comparés aux revenus', v: pr[1], date: pr[0], sens: sens(pr[1], 1.1, 1.3) },
   ];
 }
-
-export function synthese(ind) {
-  const n = ind.reduce((a, i) => a + i.sens, 0), g = (k) => ind.find((i) => i.cle === k).sens;
-  const nego = g('prix') + g('ventes'), credit = g('taux') + g('pression');
-  const titre = n >= 3 ? 'Moment plutôt favorable aux acheteurs' : n <= -3 ? 'Moment plutôt défavorable aux acheteurs' : 'Moment contrasté';
-  const a = nego > 0 ? 'Vous êtes en position de négocier' : nego < 0 ? 'Les vendeurs ont la main' : 'Le rapport de force est équilibré';
-  const b = credit < 0 ? 'le crédit devient plus cher' : credit > 0 ? 'le crédit devient moins cher' : 'le crédit est stable';
-  const conseil = nego > 0 && credit < 0 ? 'Négociez ferme sur le prix, et faites fixer votre taux tôt.' : nego > 0 ? 'Rien ne presse : comparez et négociez.' : credit < 0 ? "N'achetez que sous votre prix plafond : la hausse des taux finit par peser sur les prix." : 'Le bon moment dépend surtout du bien et de votre durée de détention.';
-  return { titre, texte: `${a}, ${nego > 0 && credit < 0 || nego < 0 && credit > 0 ? 'mais' : 'et'} ${b}. ${conseil}`, score: n };
-}

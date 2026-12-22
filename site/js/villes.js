@@ -1,5 +1,5 @@
 import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, suggestions, table, montants } from './ui.js';
-import { D, VILLES, chercherCommune, serieCommune, serieDepartement } from './donnees.js';
+import { D, chercherCommune, serieCommune, serieDepartement } from './donnees.js';
 import { capitalPour } from './finance.js';
 import { classer, col, plusCheres, rendement } from './classement.js';
 import { courbe, carte } from './graphiques.js';

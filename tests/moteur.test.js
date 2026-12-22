@@ -165,10 +165,6 @@ test('surface finançable recalculée à la main', () => {
   proche(s.actuel, F.capitalPour(5000 * .35, 3.5, 240) / 3000, 0.001);
   proche(s.serie[0][1], s.actuel, 0.001);
 });
-test('synthèse : négociation favorable et crédit défavorable', () => {
-  const i = (cle, sens) => ({ cle, sens }), s = Mo.synthese([i('prix', 1), i('ventes', 0), i('taux', -1), i('pression', -1), i('surface', 0), i('revenu', -1)]);
-  assert.equal(s.titre, 'Moment contrasté'); assert.match(s.texte, /négocier, mais le crédit devient plus cher/);
-});
 test('villes les plus chères : Paris une seule fois, sans arrondissement', () => {
   const v = (code, nom, pa, pop) => ({ code, nom, dep: '75', pa, na: 50, pop });
   assert.deepEqual(plusCheres([v('75056', 'Paris', 9700, 2e6), v('75107', 'Paris 7e Arrondissement', 14000, 5e4), v('92051', 'Neuilly-sur-Seine', 10500, 6e4), v('83119', 'Village', 12000, 5000)], 'app').map((x) => x.c.nom), ['Neuilly-sur-Seine', 'Paris']);

@@ -1,7 +1,8 @@
 import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, coche, suggestions, table, montants, externe } from './ui.js';
 import { D, VILLES, chercherAdresse, ventesAutour, risques, dpeAutour } from './donnees.js';
 import { estimer } from './estimation.js';
-import { analyser, hypotheses, indiceLocal, REGIMES } from './analyse.js';
+import { REGIMES } from './finance.js';
+import { analyser, hypotheses, indiceLocal } from './analyse.js';
 import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };

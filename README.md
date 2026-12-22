@@ -1,80 +1,44 @@
 # Prix plafond
 
-Savoir si un logement vaut son prix en France, jusqu'où monter, et avec quel prêt.
-Site statique gratuit : ni serveur, ni clé d'API, ni IA. Les données se rafraîchissent seules chaque mardi.
+Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jusqu'où monter et avec quel prêt.
 
-## Mise en ligne
+**Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
-1. Créer un dépôt **public** vide sur GitHub et y pousser ces fichiers sur la branche `main`.
-2. Settings → Pages → Source : **GitHub Actions**.
-3. Actions → « Collecter et publier » → Run workflow.
-
-La première collecte télécharge cinq années de ventes, ce qui peut prendre plusieurs dizaines de minutes.
+Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
+Les données publiques se rafraîchissent seules chaque mardi. Vos saisies restent dans votre navigateur.
 
 ## Ce que fait l'outil
 
-| Écran | Question |
+| Page | Questions auxquelles elle répond |
 |---|---|
-| Marché | Mon projet passe-t-il ? Sinon, quels leviers, quelles villes voisines ? Score national de 0 à 100 |
-| Offre | Le prix est-il bon ? Quel est mon plafond ? Quelle première offre ? Quels points bloquent ? |
-| Villes | Où acheter ? Comment évoluent les prix, par mois, trimestre, année ? Pourquoi ? |
-| Prêt | Mon taux est-il bon ? Combien coûte le crédit, sur quelle durée, combien puis-je emprunter ? |
+| Marché | Mon projet passe-t-il ? La banque suivra-t-elle ? Sinon, quels leviers, quelles villes voisines ? Le marché devient-il intéressant ? |
+| Offre | Cette annonce est-elle au bon prix ? Quel est mon plafond ? Quelle première offre ? Quels points bloquent ? |
+| Villes | Où acheter ? Comment évoluent les prix et les loyers ? |
+| Prêt | Mon taux est-il bon ? Quelle banque est la moins chère ? Que demander aux autres ? |
 | Parcours | Que vérifier, dans quel ordre, avec quelles échéances ? |
 
-## Sources
+## Commencer
 
-| Donnée | Source | Rythme |
-|---|---|---|
-| Ventes réelles | DVF géolocalisé, data.gouv.fr | semestriel |
-| Indice des prix | Notaires-INSEE, API BDM | trimestriel |
-| Prix et taux depuis 1970 | BRI, INSEE, OCDE, BCE | mensuel ou trimestriel |
-| Revenus, durée des prêts, nombre de ventes | IGEDD | mensuel ou annuel |
-| Contrôle de nos médianes | Statistiques DVF d'Etalab | semestriel |
-| Taux de crédit | BCE, secours DBnomics | mensuel |
-| Taux d'usure | Banque de France | trimestriel, à la main |
-| Loyers | Carte des loyers, ANIL | annuel |
-| Logements vacants, zonage ABC, taxe foncière | data.gouv.fr, DGFiP | annuel |
-| Adresse, risques, DPE | IGN, Géorisques, ADEME | en direct, depuis le navigateur |
+1. Sur la page Marché, remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
+2. Feu vert : reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre.
+3. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
+4. Dès le premier devis, comparez les banques dans la page Prêt.
 
-## Alerte
+## Être prévenu
 
-Chaque mardi, le score national est comparé au précédent. S'il change de niveau, le ticket « Veille immobilière »
-reçoit un message et GitHub prévient le propriétaire par e-mail. Aucune donnée personnelle n'y figure.
+Un score national de 0 à 100 est recalculé à chaque collecte. S'il change de niveau, le ticket
+« Veille immobilière » reçoit un message, et GitHub envoie un e-mail à ceux qui le suivent.
 
-## Clients témoins
+## Documentation
 
-Avant chaque mise en ligne, `scripts/clients.mjs` rejoue cinq profils fictifs sur les vraies données : première acheteuse,
-famille, bailleur, petit budget, couple proche de la retraite. Si un levier affiché ne fait pas vraiment passer le projet,
-la publication s'arrête et la version précédente reste en ligne.
+- [Méthode](docs/methode.md) : d'où viennent les données, comment sont calculés le score, le feu vert et le prix plafond, et leurs limites.
+- [Entretien](docs/entretien.md) : installer une copie, ce qui est automatique, ce qui se relit à la main, que faire en cas de panne.
+- [Développement](docs/developpement.md) : organisation du code, tests, publication.
 
-## Entretien
+## Limites
 
-Le taux d'usure se met à jour à la main chaque trimestre dans `secours/usure.json` : la Banque de France
-refuse les robots de GitHub. Périmé, il alerte sans bloquer.
+Aide à la décision, pas un conseil financier, fiscal ou juridique. L'état du bien, l'étage, la vue et
+l'extérieur ne figurent pas dans les données publiques : ils se jugent sur place.
 
-`site/reperes.json` contient le prêt moyen (montant, durée, apport, endettement), à relire tous les trois mois.
-
-Dernier point manuel : les règles légales, dans `site/regles.json`
-(droits de mutation, impôts, calendrier DPE). Relisez-les en janvier et en juin et mettez à jour
-`verifieLe`. Au-delà de 200 jours, le site affiche un avertissement.
-
-Si DVF échoue, rien n'est publié et l'ancienne version reste en ligne. Si une autre source échoue,
-la copie de `secours/` est utilisée et le site le signale.
-
-## Développer
-
-```sh
-npm test                                   # moteur, analyse et pipeline
-python tests/miroir.py                     # construit dist/ avec des données FICTIVES
-python -m http.server -d dist 8000
-```
-
-| Fichier | Rôle |
-|---|---|
-| `scripts/construire_donnees.py` | collecte et calcule les médianes |
-| `site/js/finance.js` | prêt, impôts, rentabilité, acheter ou louer |
-| `site/js/estimation.js` | ventes comparables et mesure d'erreur |
-| `site/js/analyse.js` | verdict, plafond, alertes |
-
-Aide à la décision, pas un conseil financier, fiscal ou juridique.
-Données sous Licence Ouverte 2.0. Loyers : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin. Police Archivo : licence OFL.
+Données sous Licence Ouverte 2.0. Loyers : estimations ANIL, à partir des données du Groupe SeLoger et
+de leboncoin. Police Archivo : licence OFL.

@@ -39,7 +39,7 @@ if (process.argv[1]?.endsWith('clients.mjs')) {
   for (const cl of CLIENTS) {
     const { e, villes, pb } = jouer(cl, communes, ctx);
     const bilan = e ? `${e.passe ? 'PASSE' : 'ne passe pas'} ; ${n(e.pm2)} €/m², prix ${n(e.prix)} € ; coût ${n(e.cout)} € pour ${n(e.cible)} € (${e.frein}) ; prix max ${n(e.prixMax)} €${e.passe ? ` ; résiste à ${e.resiste} %` : ` ; apport ${e.apport ?? '-'} ; taux ${e.tauxMax ?? '-'} ; villes : ${villes.map((v) => `${v.c.nom} ${n(v.e.cout)} €`).join(', ') || 'aucune'}`}` : '';
-    console.log(`::${pb.length ? 'error' : 'notice'} title=${cl.qui}::${pb.length ? `${pb.join(' ; ')} | ` : ''}${bilan}`);
+    console.log(`::${pb.length ? 'error' : 'notice'} title=${cl.qui.replaceAll(', ', ' - ')}::${pb.length ? `${pb.join(' ; ')} | ` : ''}${bilan}`);
     faux += pb.length;
   }
   process.exit(faux ? 1 : 0);

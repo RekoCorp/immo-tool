@@ -1,5 +1,5 @@
-// Accès aux données : fichiers du site (rafraîchis chaque mois) et services publics interrogés en direct.
-import { completerVilles } from './projet.js';
+// Accès aux données : fichiers du site (rafraîchis chaque semaine) et services publics interrogés en direct.
+import { VILLES, completerVilles } from './projet.js';
 
 const cache = new Map();
 function json(chemin) {
@@ -29,7 +29,7 @@ export async function ventesAutour(commune, type, avecVoisines) {
   const autres = await Promise.all(proches.map(([, c]) => json(`data/ventes/${c.code}.json`).catch(() => null)));
   return propres.concat(...autres.map((a) => a?.[type] ?? []));
 }
-export const VILLES = new Set(['75056', '69123', '13055']);   // découpées en arrondissements
+export { VILLES };
 
 const simplifier = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').trim();
 export function chercherCommune(q) {
