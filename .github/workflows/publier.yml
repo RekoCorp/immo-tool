@@ -38,8 +38,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: donnees
-          key: donnees-${{ hashFiles('scripts/**') }}-${{ github.run_id }}
-          restore-keys: donnees-${{ hashFiles('scripts/**') }}-
+          key: donnees-${{ hashFiles('scripts/*.py') }}-${{ github.run_id }}
+          restore-keys: donnees-${{ hashFiles('scripts/*.py') }}-
       - name: Collecter les sources publiques
         id: collecte
         run: |
@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: donnees
-          key: donnees-${{ hashFiles('scripts/**') }}-${{ github.run_id }}
+          key: donnees-${{ hashFiles('scripts/*.py') }}-${{ github.run_id }}
       - name: Assembler le site
         run: mkdir dist && cp -r site/. dist/ && cp -r donnees dist/data && du -sh dist && find dist -type f | wc -l
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
