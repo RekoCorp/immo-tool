@@ -431,12 +431,16 @@ def construire(sortie: Path, cache: Path) -> None:
             lo = {k: round(statistics.median(x[k] for x in arr if k in x), 1)
                   for k in ("a", "p", "g", "m") if any(k in x for x in arr)}
         prend = lambda s: sec[s].get(code, sec[s].get(parent))  # noqa: E731
+        vac = prend("vacance")
+        if vac is None and ville:       # LOVAC ne publie que les arrondissements
+            arr = [v for k, v in sec["vacance"].items() if arrondissement_vers_ville(k) == code]
+            vac = round(statistics.median(arr), 1) if arr else None
         lon, lat = (c.get("centre") or {"coordinates": [None, None]})["coordinates"]
         lignes.append([code, c["nom"], dep, (c.get("codesPostaux") or [""])[0], c.get("population") or 0,
                        round(lat, 3) if lat else None, round(lon, 3) if lon else None,
                        ra["pm2"], ra["n"], ra["np"], ra["e1"], ra["e5"], rm["pm2"], rm["n"], rm["np"], rm["e1"], rm["e5"],
                        lo.get("a"), lo.get("p"), lo.get("g"), lo.get("m"), lo.get("f"),
-                       prend("vacance"), prend("fiscalite"), prend("zonage")])
+                       vac, prend("fiscalite"), prend("zonage")])
         if vs["app"] or vs["mai"]:
             ecrire(sortie / "communes" / f"{code}.json", {t: series(vs[t]) for t in ("app", "mai")})
             if not ville:

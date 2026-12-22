@@ -39,7 +39,7 @@ export function moteurs(c, type, dep, meta, mediane) {
   if (x.np >= 20) { const d = 100 * (x.n / x.np - 1); l.push([d, 'Nombre de ventes', `${nb(x.n)} ventes sur 12 mois contre ${nb(x.np)} l'année précédente. ${d < -5 ? 'Moins d’acheteurs : la négociation est plus facile.' : d > 5 ? 'Le marché s’accélère : les bons biens partent vite.' : 'Le volume est stable.'}`]); }
   const ed = dep?.[type]?.resume?.e1;
   if (x.e1 != null && ed != null) l.push([x.e1 - ed, 'Écart avec le département', `Les prix évoluent de ${evo(x.e1)} ici et de ${evo(ed)} dans le département.`]);
-  if (c.vac != null && mediane) l.push([-(c.vac - mediane), 'Logements vides', `${pct(c.vac)} des logements privés sont vides depuis plus de 2 ans, contre ${pct(mediane)} dans la commune médiane. ${c.vac > mediane * 1.3 ? 'Trop d’offre tire les prix vers le bas.' : c.vac < mediane * 0.7 ? 'Peu d’offre disponible soutient les prix.' : ''}`]);
+  if (c.vac != null && mediane) l.push([-(c.vac - mediane), 'Logements vides', `${pct(c.vac)} des logements privés sont vides depuis plus de 2 ans, contre ${pct(mediane)} en valeur médiane là où le chiffre est publié. ${c.vac > mediane * 1.3 ? 'Trop d’offre tire les prix vers le bas.' : c.vac < mediane * 0.7 ? 'Peu d’offre disponible soutient les prix.' : ''}`]);
   return l;
 }
 

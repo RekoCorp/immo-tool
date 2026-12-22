@@ -76,6 +76,7 @@ class Pipeline(unittest.TestCase):
         self.assertGreater(ville["na"], arr["na"])
         self.assertEqual(arr["tf"], 32.8)
         self.assertEqual(ville["la"], 17.4)
+        self.assertEqual(ville["vac"], 1.4)
         self.assertFalse((self.d / "data/ventes/69123.json").exists())
 
     def test_alsace_moselle_sans_prix(self):

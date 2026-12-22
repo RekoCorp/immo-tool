@@ -102,7 +102,7 @@ def reponse(chemin: str):
     if "61816c6e" in c:
         return json.dumps({"resources": [{"title": "LOVAC xlsx", "format": "xlsx", "url": ""}, {"title": "Lovac_opendata_Communes.csv", "format": "csv", "url": "https://static.test/lovac.csv"}]}).encode()
     if c.endswith("lovac.csv"):
-        v = {"42218": 7.9, "87085": 5.6, "69123": 1.4, "69266": 1.5, "49007": 1.2, "29019": 2.3}
+        v = {"42218": 7.9, "87085": 5.6, "69381": 1.6, "69383": 1.2, "69266": 1.5, "49007": 1.2, "29019": 2.3}
         return ("CODGEO_26;LIBGEO_26;pp_vacant_26;pp_vacant_plus_2ans_26;ff_pp_total_25;pp_vacant_25;pp_vacant_plus_2ans_25;ff_pp_total_24\n"
                 + "\n".join(f"{k};x;900;{round(x * 100)};10 000;1;1;1" for k, x in v.items()) + "\n26190;x;16;s;361;s;s;358").encode()
     if "65671587" in c:

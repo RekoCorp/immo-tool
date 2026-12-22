@@ -10,7 +10,8 @@ from pathlib import Path
 # Bornes très larges : elles repèrent une erreur de calcul, pas un mouvement de marché.
 REPERES = {"75056": (6000, 16000), "69123": (2800, 7500), "13055": (2000, 6000), "33063": (2800, 7500),
            "31555": (2200, 6000), "87085": (900, 3000), "42218": (700, 2200), "49007": (1900, 5000)}
-COUVERTURE = {"la": 95, "lm": 95, "zone": 90, "tf": 90, "vac": 40}
+# Vacance : le secret statistique masque la plupart des petites communes.
+COUVERTURE = {"la": 95, "lm": 95, "zone": 90, "tf": 90, "vac": 25}
 
 
 def controler(d: Path) -> list[str]:
@@ -26,6 +27,8 @@ def controler(d: Path) -> list[str]:
             continue
         print(f"  {x['nom']:<14} {x['pa']} €/m² ({x['na']} ventes, {x['e1a']} % sur 1 an), maison {x['pm']} €/m², loyer {x['la']}, "
               f"vacance {x['vac']} %, taxe foncière {x['tf']} %, zone {x['zone']}")
+        if x["vac"] is None:
+            pb.append(f"{x['nom']} : vacance absente")
         if not x["pa"] or not bas <= x["pa"] <= haut:
             pb.append(f"{x['nom']} : {x['pa']} €/m² hors de {bas}-{haut}")
     for col, mini in COUVERTURE.items():
