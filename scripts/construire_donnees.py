@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Construit les données du site à partir des sources publiques gratuites.
 
-Aucune clé d'API, aucune dépendance : bibliothèque standard uniquement.
+Aucune clé d'API. Une seule dépendance, xlrd, pour les fichiers .xls de l'IGEDD.
     python scripts/construire_donnees.py --sortie dist/data --cache secours
 
 Règle de fiabilité : si DVF (les prix) échoue, le script s'arrête et le site
@@ -14,6 +14,7 @@ import argparse
 import csv
 import datetime as dt
 import gzip
+import hashlib
 import io
 import itertools
 import json
@@ -22,20 +23,28 @@ import re
 import shutil
 import statistics
 import sys
-import tempfile
 import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-DVF = "https://files.data.gouv.fr/geo-dvf/latest/csv/"
+JEU_DVF = "demandes-de-valeurs-foncieres-geolocalisees"
 GEO = "https://geo.api.gouv.fr/communes?fields=nom,code,codesPostaux,population,centre,codeDepartement"
 DATAGOUV = "https://www.data.gouv.fr/api/1/datasets/"
 FISCAL = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/fiscalite-locale-des-particuliers/"
-INSEE = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/"
-INDICES = {"010567059": "ensemble", "010567057": "app", "010567061": "mai"}
-SERIE_TAUX = "M.FR.B.A2C.A.R.A.2250.EUR.N"
+INSEE = "https://bdm.insee.fr/series/sdmx/data/IPLA-IPLNA-2015?startPeriod=1996-Q1"
+# Zones pour lesquelles l'INSEE publie un indice local, utilisées pour actualiser les ventes passées.
+ZONES_INSEE = {"FM", "PR", "D75", "D77", "D78", "D91", "D92", "D93", "D94", "D95", "R32", "R84", "R93", "A_69123", "FR-D976"}
+# P = nouveaux prêts purs. N, plus ancienne, inclut les renégociations et sous-estime le taux d'un achat.
+SERIE_TAUX = "M.FR.B.A2C.A.R.A.2250.EUR.P"
+SERIE_TAUX_ANCIENNE = "M.FR.B.A2C.A.R.A.2250.EUR.N"
+SERIE_PRODUCTION = "M.FR.B.A2C.A.B.A.2250.EUR.P"
+BRI = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_SPP/1.0/Q.FR.{}.628?format=csv"
+OCDE = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/"
+        "FRA.M.IRLT.PA.....?startPeriod=1960-01&format=csvfile")
+IGEDD = "https://www.igedd.developpement-durable.gouv.fr/"
+VENTES_12 = "https://www.cgedd.fr/nombre-vente-maison-appartement-ancien.xls"
 USURE = "https://www.banque-france.fr/fr/publications-et-statistiques/statistiques/taux-dusure-{a}-q{t}"
 
 # Bornes larges : elles écartent les erreurs de saisie, pas les biens atypiques.
@@ -151,15 +160,27 @@ def ventes_de(lignes):
             sys.intern(r["adresse_nom_voie"].title()))
 
 
-def charger_dvf(tmp: Path) -> tuple[dict, list[str]]:
-    annees = sorted(set(re.findall(r'href="[^"]*?(20\d\d)/"', lire(DVF).decode())))
-    if not annees:
-        raise RuntimeError("DVF : aucun millésime trouvé dans l'index")
+def fichiers_dvf() -> list[dict]:
+    """Fichiers annuels et semestriels de l'édition en cours, trouvés dans le catalogue officiel."""
+    res = [r for r in ressources(JEU_DVF) if re.fullmatch(r"DVF 20\d\d( \(.*semestre\))?", r["title"].strip())]
+    if len(res) < 5:
+        raise RuntimeError(f"DVF : {len(res)} fichiers trouvés, catalogue modifié ?")
+    return sorted(res, key=lambda r: r["title"])
+
+
+def signature_dvf() -> str:
+    return hashlib.sha256("".join(r["url"] for r in fichiers_dvf()).encode()).hexdigest()[:16]
+
+
+def charger_dvf(dossier: Path) -> tuple[dict, list[str]]:
     ventes: dict = defaultdict(lambda: {"app": [], "mai": []})
-    total = 0
-    for a in annees:
-        f = tmp / f"dvf-{a}.csv.gz"
-        telecharger(f"{DVF}{a}/full.csv.gz", f)
+    total, annees = 0, set()
+    dossier.mkdir(parents=True, exist_ok=True)
+    for r in fichiers_dvf():
+        f = dossier / hashlib.sha256(r["url"].encode()).hexdigest()[:16]
+        if not f.exists():
+            telecharger(r["url"], f.with_suffix(".partiel"))
+            f.with_suffix(".partiel").rename(f)
         n = 0
         with gzip.open(f, "rt", encoding="utf-8", newline="") as flux:
             for code, type_, v in ventes_de(csv.DictReader(flux)):
@@ -167,14 +188,14 @@ def charger_dvf(tmp: Path) -> tuple[dict, list[str]]:
                 ville = arrondissement_vers_ville(code)
                 if ville:
                     ventes[ville][type_].append(v)
+                annees.add(v[0][:4])
                 n += 1
-        f.unlink()
         total += n
-        print(f"  DVF {a} : {n:,} ventes retenues", flush=True)
-    mini = int(os.environ.get("IMMO_MIN_VENTES", 1_000_000))
+        print(f"  {r['title']} : {n:,} ventes retenues", flush=True)
+    mini = int(os.environ.get("IMMO_MIN_VENTES", 3_000_000))
     if total < mini:
         raise RuntimeError(f"DVF : {total} ventes seulement (minimum {mini}), données suspectes")
-    return ventes, annees
+    return ventes, sorted(annees)
 
 
 # ---------------------------------------------------------------- statistiques
@@ -301,30 +322,118 @@ def source_fiscalite() -> dict:
 
 
 def source_indices() -> dict:
-    x = lire(INSEE + "+".join(INDICES) + "?startPeriod=2000").decode()
-    out = {}
+    x = lire(INSEE).decode()
+    out: dict = defaultdict(dict)
     for bloc in re.findall(r"<Series\b.*?</Series>", x, re.S):
-        nom = INDICES.get(re.search(r'IDBANK="(\d+)"', bloc).group(1))
-        obs = [(p.replace("Q", "T"), float(v)) for o in re.findall(r"<Obs\b[^>]*>", bloc)
-               if (p := re.search(r'TIME_PERIOD="([^"]+)"', o).group(1))
-               and re.fullmatch(r"[\d.]+", v := re.search(r'OBS_VALUE="([^"]*)"', o).group(1))]
-        out[nom] = sorted(obs)
-    if set(out) != set(INDICES.values()) or min(map(len, out.values())) < 20 and not os.environ.get("IMMO_MIROIR"):
+        att = dict(re.findall(r'(\w+)="([^"]*)"', bloc.split(">", 1)[0]))
+        type_ = {"IPLA_A": "app", "IPLA_M": "mai", "IPLA_E": "ensemble"}.get(att.get("INDICATEUR"))
+        if att.get("CORRECTION") != "CVS" or not type_ or att["REF_AREA"] not in ZONES_INSEE:
+            continue
+        obs = []
+        for o in re.findall(r"<Obs\b[^>]*>", bloc):
+            d = dict(re.findall(r'(\w+)="([^"]*)"', o))
+            if re.fullmatch(r"[\d.]+", d.get("OBS_VALUE", "")):
+                obs.append([d["TIME_PERIOD"].replace("Q", "T"), float(d["OBS_VALUE"])])
+        obs.sort()
+        # Hors France entière, seules les années couvertes par DVF servent.
+        out[att["REF_AREA"]][type_] = obs if att["REF_AREA"] == "FM" else [o for o in obs if o[0] >= "2020"]
+    if set(out.get("FM", {})) != {"app", "mai", "ensemble"} or len(out["FM"]["ensemble"]) < 90:
         raise RuntimeError("indices INSEE incomplets")
-    return {"date": out["ensemble"][-1][0], "v": out}
+    return {"date": out["FM"]["ensemble"][-1][0], "v": out}
+
+
+def bce(serie: str, jeu: str = "MIR") -> list:
+    """Lit une série de la BCE en direct, sinon sa copie chez DBnomics."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(_url(
+                f"https://data-api.ecb.europa.eu/service/data/{jeu}/{serie}?format=csvdata&detail=dataonly"),
+                headers={"User-Agent": "prix-plafond/1.0"}), timeout=20) as f:
+            obs = sorted([l["TIME_PERIOD"], float(l["OBS_VALUE"])] for l in lignes_csv(f.read()))
+    except Exception as e:                          # noqa: BLE001
+        print(f"  BCE {serie} : {e}, copie DBnomics", flush=True)
+        d = json.loads(lire(f"https://api.db.nomics.world/v22/series/ECB/{jeu}/{serie}?observations=1&metadata=0"))["series"]["docs"][0]
+        obs = sorted([p, float(v)] for p, v in zip(d["period"], d["value"]) if v not in (None, "NA"))
+    if len(obs) < 12:
+        raise RuntimeError(f"série BCE {serie} vide")
+    return obs
 
 
 def source_taux() -> dict:
-    try:
-        ls = lignes_csv(lire(f"https://data-api.ecb.europa.eu/service/data/MIR/{SERIE_TAUX}?format=csvdata&detail=dataonly"))
-        obs = sorted((l["TIME_PERIOD"], float(l["OBS_VALUE"])) for l in ls)
-    except Exception as e:                          # noqa: BLE001
-        print(f"  BCE directe indisponible ({e}), passage par DBnomics", flush=True)
-        d = json.loads(lire(f"https://api.db.nomics.world/v22/series/ECB/MIR/{SERIE_TAUX}?observations=1"))["series"]["docs"][0]
-        obs = sorted((p, float(v)) for p, v in zip(d["period"], d["value"]) if v not in (None, "NA"))
-    if not obs or not 0 < obs[-1][1] < 20:
+    neuf = bce(SERIE_TAUX)
+    ancien = [o for o in bce(SERIE_TAUX_ANCIENNE) if o[0] < neuf[0][0]]
+    obs = ancien + neuf
+    if not 0 < obs[-1][1] < 20:
         raise RuntimeError("taux de crédit invalide")
+    return {"date": obs[-1][0], "v": {"serie": obs, "bascule": neuf[0][0]}}
+
+
+def source_production() -> dict:
+    obs = bce(SERIE_PRODUCTION)
     return {"date": obs[-1][0], "v": obs}
+
+
+def source_etat() -> dict:
+    ls = lignes_csv(lire(OCDE))
+    obs = sorted([l["TIME_PERIOD"], round(float(l["OBS_VALUE"]), 2)] for l in ls if nombre(l["OBS_VALUE"]) is not None)
+    if len(obs) < 600:
+        raise RuntimeError("taux d'État : série trop courte")
+    # Contrôle croisé avec la BCE, source indépendante.
+    autre = dict(bce("M.FR.L.L40.CI.0000.EUR.N.Z", "IRS"))
+    m = max(set(autre) & {o[0] for o in obs})
+    return {"date": obs[-1][0], "v": {"serie": obs, "controle": [m, dict(map(tuple, obs))[m], autre[m]]}}
+
+
+def source_bri() -> dict:
+    lit = lambda k: {l["TIME_PERIOD"].replace("Q", "T"): float(l["OBS_VALUE"]) for l in lignes_csv(lire(BRI.format(k)))}  # noqa: E731
+    nominal, reel = lit("N"), lit("R")
+    obs = [[p, nominal[p], round(nominal[p] / reel[p], 5)] for p in sorted(nominal) if p in reel]
+    if obs[0][0] > "1970-T4":
+        raise RuntimeError("série BRI incomplète")
+    return {"date": obs[-1][0], "v": obs}
+
+
+def feuille_xls(brut: bytes, n: int) -> list[list]:
+    import xlrd
+    f = xlrd.open_workbook(file_contents=brut).sheet_by_index(n)
+    return [f.row_values(i) for i in range(f.nrows)]
+
+
+LIGNES_IGEDD = {"prixConso": "Indice des prix à la consommation (€", "revenu": "Revenu disponible des ménages (milliards d'€",
+                "menages": "Nombre de ménages (y compris DOM)", "prix": "Indice du prix des logements, France",
+                "transactions": "Nombre de transactions de logements anciens", "duree": "Durée des prêts pour l'achat"}
+
+
+def source_igedd() -> dict:
+    page = lire(IGEDD + "prix-immobilier-evolution-a-long-terme-a1048.html").decode("utf-8", "replace")
+    lien = re.search(r'href="([^"]*valeur-immobilier-depuis-1800[^"]*\.xls)"', page).group(1)
+    lignes = feuille_xls(lire(urllib.parse.urljoin(IGEDD, lien)), 0)
+    annees = next(l for l in lignes if str(l[0]).strip() == "Série")
+    out = {}
+    for cle, titre in LIGNES_IGEDD.items():
+        l = next(l for l in lignes if str(l[0]).startswith(titre))   # la première est la France
+        out[cle] = [[int(a), round(v, 5)] for a, v in zip(annees, l) if isinstance(a, float) and isinstance(v, float) and a >= 1965]
+    return {"date": str(out["revenu"][-1][0]), "v": out}
+
+
+def source_ventes() -> dict:
+    lignes = feuille_xls(lire(VENTES_12), 1)
+    base = dt.date(1899, 12, 30)
+    obs = sorted([(base + dt.timedelta(days=int(l[1]))).isoformat()[:7], l[3]] for l in lignes
+                 if isinstance(l[1], float) and isinstance(l[3], float) and l[1] > 20000)
+    if len(obs) < 200 or not 300 < obs[-1][1] < 2000:
+        raise RuntimeError("nombre de ventes illisible")
+    return {"date": obs[-1][0], "v": obs}
+
+
+def source_etalab() -> dict:
+    """Statistiques officielles calculées par Etalab, utilisées pour vérifier nos propres médianes."""
+    r = next(r for r in ressources("statistiques-dvf") if r["format"] == "csv" and "totales" in r["title"].lower())
+    out = {}
+    for l in csv.DictReader(io.StringIO(lire(r["url"]).decode("utf-8-sig"))):
+        if l["echelle_geo"] in ("commune", "nation"):
+            out[l["code_geo"]] = [int(nombre(l["nb_ventes_whole_appartement"]) or 0), nombre(l["med_prix_m2_whole_appartement"]),
+                                  int(nombre(l["nb_ventes_whole_maison"]) or 0), nombre(l["med_prix_m2_whole_maison"])]
+    return {"date": r["last_modified"][:10], "v": out}
 
 
 def source_usure() -> dict:
@@ -354,8 +463,14 @@ SECONDAIRES = {
     "vacance": (source_vacance, "Logements vacants depuis plus de 2 ans (LOVAC)", "https://www.data.gouv.fr/datasets/61816c6e23197bb34835228e/"),
     "zonage": (source_zonage, "Zonage ABC, tension du logement", "https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-abc"),
     "fiscalite": (source_fiscalite, "Taux de taxe foncière (DGFiP)", "https://data.economie.gouv.fr/explore/dataset/fiscalite-locale-des-particuliers/"),
+    "etalab": (source_etalab, "Statistiques DVF officielles (Etalab), contrôle de nos médianes", "https://www.data.gouv.fr/datasets/statistiques-dvf"),
     "indices": (source_indices, "Indices Notaires-INSEE des prix des logements anciens", "https://www.insee.fr/fr/statistiques/serie/010567059"),
-    "taux": (source_taux, "Taux moyen des nouveaux crédits immobiliers en France (BCE)", "https://data.ecb.europa.eu/data/datasets/MIR"),
+    "taux": (source_taux, "Taux moyen des nouveaux crédits immobiliers, hors renégociations (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
+    "production": (source_production, "Montant des nouveaux crédits immobiliers (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
+    "etat": (source_etat, "Taux d'emprunt de l'État à 10 ans depuis 1960 (OCDE)", "https://data-explorer.oecd.org/"),
+    "bri": (source_bri, "Prix des logements depuis 1970, courants et corrigés de l'inflation (BRI)", "https://data.bis.org/topics/RPP"),
+    "igedd": (source_igedd, "Revenus, ménages, durée des prêts depuis 1965 (IGEDD, J. Friggit)", "https://www.igedd.developpement-durable.gouv.fr/prix-immobilier-evolution-a-long-terme-a1048.html"),
+    "ventes": (source_ventes, "Nombre de ventes de logements anciens (IGEDD, Insee, notaires)", "https://www.igedd.developpement-durable.gouv.fr/prix-immobilier-evolution-a-long-terme-a1048.html"),
     "usure": (source_usure, "Taux d'usure (Banque de France)", "https://www.banque-france.fr/fr/statistiques/taux-et-cours"),
 }
 
@@ -395,19 +510,80 @@ def ecrire(chemin: Path, objet) -> None:
     chemin.write_text(json.dumps(objet, ensure_ascii=False, separators=(",", ":")), "utf-8")
 
 
+def historique_m2(prix_moyen: float, periode_dvf: list[str], fm: list, bri: list) -> dict:
+    """Prix moyen du m² depuis 1970 : le niveau vient des ventes réelles des 12 derniers mois connus,
+    l'évolution des indices officiels (INSEE depuis 1996, BRI avant)."""
+    insee, b = dict(map(tuple, fm)), {p: n for p, n, _ in bri}
+    raccord = min(p for p in insee if p in b)
+    indice = {p: v * insee[raccord] / b[raccord] for p, v in b.items() if p < raccord} | insee
+    ref = statistics.mean(indice[p] for p in periode_dvf if p in indice)
+    deflateur = {p: d for p, _, d in bri}
+    dernier = deflateur[max(deflateur)]
+    return {"serie": [[p, round(prix_moyen * v / ref), round(prix_moyen * v / ref * dernier / deflateur.get(p, dernier))]
+                      for p, v in sorted(indice.items())], "raccord": raccord, "eurosDe": max(deflateur)}
+
+
+def controles(ventes: dict, sec: dict) -> list[dict]:
+    """Compare nos résultats à une seconde source. Affiché sur le site, et bloquant au-delà du seuil."""
+    out = []
+
+    def ajouter(nom, a, b, unite, tolerance, bloquant=False, aide=""):
+        ecart = round(100 * (a / b - 1), 1)
+        out.append({"nom": nom, "a": a, "b": b, "unite": unite, "ecart": ecart, "ok": abs(ecart) <= tolerance, "aide": aide})
+        if bloquant and abs(ecart) > tolerance:
+            raise RuntimeError(f"contrôle croisé échoué : {nom}, {a} contre {b}")
+
+    et = sec["etalab"]
+    for i, t in ((0, "app"), (2, "mai")):
+        ecarts = []
+        for code, vs in ventes.items():
+            o = et.get(code)
+            if o and o[i] >= 100 and len(vs[t]) >= 100 and o[i + 1]:
+                ecarts.append(abs(100 * (statistics.median(v[1] / v[2] for v in vs[t]) / o[i + 1] - 1)))
+        if ecarts:
+            nom = "appartements" if t == "app" else "maisons"
+            med, part = round(statistics.median(ecarts), 1), round(100 * sum(e <= 5 for e in ecarts) / len(ecarts))
+            out.append({"nom": f"Prix médian des {nom}, commune par commune", "ecart": med, "ok": med <= 5, "aide":
+                        f"{len(ecarts)} communes comparées aux statistiques officielles d'Etalab. {part} % ont moins de 5 % d'écart."})
+            if med > 10:
+                raise RuntimeError(f"médianes DVF incohérentes avec Etalab : {med} %")
+    if sec["etat"]:
+        m, a, b = sec["etat"]["controle"]
+        ajouter("Taux de l'État à 10 ans", a, b, "%", 3, aide=f"OCDE contre BCE, {m}")
+    if sec["bri"] and sec["indices"]:
+        fm, br = dict(map(tuple, sec["indices"]["FM"]["ensemble"])), {p: n for p, n, _ in sec["bri"]}
+        p = max(set(fm) & set(br))
+        q = f"{int(p[:4]) - 5}{p[4:]}"
+        ajouter("Évolution des prix sur 5 ans", round(100 * (fm[p] / fm[q] - 1), 1) + 100, round(100 * (br[p] / br[q] - 1), 1) + 100, "indice", 2,
+                aide=f"INSEE contre BRI, {q} à {p}, base 100")
+    if sec["ventes"] and sec["igedd"]:
+        an, n = sec["igedd"]["transactions"][-1]
+        d = dict(map(tuple, sec["ventes"])).get(f"{an}-12")
+        if d:
+            ajouter("Nombre de ventes par an", d * 1000, n, "ventes", 3, aide=f"série mensuelle contre série annuelle, {an}")
+    return out
+
+
 COLONNES = ["code", "nom", "dep", "cp", "pop", "lat", "lon",
             "pa", "na", "npa", "e1a", "e5a", "pm", "nm", "npm", "e1m", "e5m",
-            "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone"]
+            "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone", "ca", "cm"]
 
 
-def construire(sortie: Path, cache: Path) -> None:
+def ecart_etalab(vs: list, officiel, i: int):
+    """Écart en % entre notre médiane sur toute la période et celle d'Etalab."""
+    if not officiel or not officiel[i + 1] or officiel[i] < 30 or len(vs) < 30:
+        return None
+    return round(100 * (statistics.median(v[1] / v[2] for v in vs) / officiel[i + 1] - 1), 1)
+
+
+def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
     print("Communes", flush=True)
     communes = json.loads(lire(GEO)) + json.loads(lire(GEO + "&type=arrondissement-municipal"))
     print("Sources secondaires", flush=True)
     sec, statut = charger_secondaires(cache)
     print("Ventes DVF", flush=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        ventes, annees = charger_dvf(Path(tmp))
+    ventes, annees = charger_dvf(dossier_dvf)
+    verifs = controles(ventes, sec)
     fin = max(v[0] for c in ventes.values() for t in c.values() for v in t)
 
     if sortie.exists():
@@ -440,7 +616,8 @@ def construire(sortie: Path, cache: Path) -> None:
                        round(lat, 3) if lat else None, round(lon, 3) if lon else None,
                        ra["pm2"], ra["n"], ra["np"], ra["e1"], ra["e5"], rm["pm2"], rm["n"], rm["np"], rm["e1"], rm["e5"],
                        lo.get("a"), lo.get("p"), lo.get("g"), lo.get("m"), lo.get("f"),
-                       vac, prend("fiscalite"), prend("zonage")])
+                       vac, prend("fiscalite"), prend("zonage"),
+                       ecart_etalab(vs["app"], sec["etalab"].get(code), 0), ecart_etalab(vs["mai"], sec["etalab"].get(code), 2)])
         if vs["app"] or vs["mai"]:
             ecrire(sortie / "communes" / f"{code}.json", {t: series(vs[t]) for t in ("app", "mai")})
             if not ville:
@@ -451,9 +628,18 @@ def construire(sortie: Path, cache: Path) -> None:
     ecrire(sortie / "communes.json", {"colonnes": COLONNES, "lignes": lignes})
     statut.insert(0, {"cle": "dvf", "nom": "Ventes réelles enregistrées par l'État (DVF)", "url": "https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees",
                       "date": fin, "recupere": dt.date.today().isoformat(), "etat": "ok"})
+    d1 = moins_mois(fin, 12)
+    recents = [v for t in national.values() for v in t if v[0] > d1]
+    prix_moyen = statistics.fmean(v[1] / v[2] for v in recents)
+    marche = {"prix": historique_m2(prix_moyen, sorted({trimestre(v[0]) for v in recents}), sec["indices"]["FM"]["ensemble"], sec["bri"]),
+              "prixMoyen": round(prix_moyen), "etat": [o for o in sec["etat"]["serie"] if o[0] >= "1970"],
+              "production": sec["production"], "ventes": sec["ventes"], "igedd": sec["igedd"], "bascule": sec["taux"]["bascule"]}
+    ecrire(sortie / "marche.json", marche)
+    fm = sec["indices"].pop("FM")
     meta = {"genere": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "dvfAnnees": annees, "dvfFin": fin,
+            "dvfDebut": min(v[0] for t in national.values() for v in t), "controles": verifs, "prixMoyen": round(prix_moyen),
             "nbVentes": sum(map(len, national.values())), "sources": statut,
-            "indices": sec["indices"], "taux": sec["taux"], "usure": sec["usure"],
+            "indices": fm, "indicesLocaux": sec["indices"], "taux": sec["taux"]["serie"], "usure": sec["usure"],
             "france": {t: {**series(national[t]), "resume": resume(national[t], fin)} for t in ("app", "mai")}}
     ecrire(sortie / "meta.json", meta)
     print(f"Terminé : {len(lignes):,} communes, {meta['nbVentes']:,} ventes, jusqu'au {fin}", flush=True)
@@ -463,5 +649,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--sortie", type=Path, default=Path("dist/data"))
     p.add_argument("--cache", type=Path, default=Path("secours"))
+    p.add_argument("--dvf", type=Path, default=Path("dvf-brut"), help="dossier où garder les fichiers DVF téléchargés")
+    p.add_argument("--signature", action="store_true", help="affiche l'empreinte de l'édition DVF en cours")
     a = p.parse_args()
-    construire(a.sortie, a.cache)
+    if a.signature:
+        print(signature_dvf())
+    else:
+        construire(a.sortie, a.cache, a.dvf)

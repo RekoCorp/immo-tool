@@ -66,6 +66,10 @@ export function estimer(ventes, c, indice) {
   const corr = correcteur(indice), jour = Math.max(...ventes.map((v) => Date.parse(v[0])));
   const e = calcul(ventes, c, corr, jour);
   if (!e) return null;
+  // Second calcul, volontairement différent : médiane simple des 15 ventes récentes les plus proches.
+  const proches = ventes.filter((v) => jour - Date.parse(v[0]) < 730 * 864e5 && v[2] / c.surface > 0.67 && v[2] / c.surface < 1.5 && (c.lat == null || v[5] != null))
+    .map((v) => [c.lat == null ? Math.abs(Math.log(v[2] / c.surface)) : distanceKm(c.lat, c.lon, v[5], v[6]), v[1] / v[2] * corr(v[0])]).sort((a, b) => a[0] - b[0]).slice(0, 15).map((x) => x[1]).sort((a, b) => a - b);
+  const seconde = proches.length >= 7 ? proches[Math.floor(proches.length / 2)] : null, divergence = seconde ? 100 * (seconde / e.mediane - 1) : null;
   const top = [...e.retenues].sort((a, b) => b.p - a.p);
   const erreurs = [];
   for (const t of top.slice(0, 40)) {
@@ -75,6 +79,7 @@ export function estimer(ventes, c, indice) {
   }
   erreurs.sort((a, b) => a - b);
   const erreur = erreurs.length >= 8 ? 100 * erreurs[Math.floor(erreurs.length / 2)] : null;
-  const confiance = e.effectif >= 12 && erreur != null && erreur <= 12 ? 'bonne' : e.effectif >= 7 && erreur != null && erreur <= 22 ? 'moyenne' : 'faible';
-  return { ...e, erreur, confiance, comparables: top.slice(0, 12), corr };
+  let niveau = e.effectif >= 12 && erreur != null && erreur <= 12 ? 2 : e.effectif >= 7 && erreur != null && erreur <= 22 ? 1 : 0;
+  if (divergence == null || Math.abs(divergence) > 12) niveau = Math.max(0, niveau - 1);   // les deux calculs doivent concorder
+  return { ...e, erreur, seconde, divergence, confiance: ['faible', 'moyenne', 'bonne'][niveau], comparables: top.slice(0, 12), corr };
 }

@@ -7,12 +7,13 @@ function json(chemin) {
 export const D = { meta: null, regles: null, communes: [], parCode: new Map() };
 
 export async function demarrer() {
-  const [meta, regles, c] = await Promise.all([json('data/meta.json'), json('regles.json'), json('data/communes.json')]);
+  const [meta, regles, reperes, c] = await Promise.all([json('data/meta.json'), json('regles.json'), json('reperes.json'), json('data/communes.json')]);
   if (!meta || !c) throw new Error('données absentes');
-  D.meta = meta; D.regles = regles;
+  D.meta = meta; D.regles = regles; D.reperes = reperes;
   D.communes = c.lignes.map((l) => { const o = {}; c.colonnes.forEach((k, i) => { o[k] = l[i]; }); o.cle = simplifier(o.nom); return o; });
   D.parCode = new Map(D.communes.map((x) => [x.code, x]));
 }
+export const marche = () => json('data/marche.json');
 export const serieCommune = (code) => json(`data/communes/${code}.json`);
 export const serieDepartement = (dep) => json(`data/departements/${dep}.json`);
 

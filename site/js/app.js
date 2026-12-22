@@ -1,15 +1,16 @@
 import { h, periode } from './ui.js';
 import { D, demarrer } from './donnees.js';
+import { vueMarche } from './marche.js';
 import { vueOffre } from './offre.js';
 import { vueVilles } from './villes.js';
 import { vuePret } from './pret.js';
 import { vueParcours, vueSources } from './parcours.js';
 
-const VUES = { offre: vueOffre, villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources };
+const VUES = { marche: vueMarche, offre: vueOffre, villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources };
 const main = document.getElementById('contenu');
 
 function aller(premier) {
-  const [nom, arg] = location.hash.slice(1).split('/'), cle = Object.hasOwn(VUES, nom) ? nom : 'offre';
+  const [nom, arg] = location.hash.slice(1).split('/'), cle = Object.hasOwn(VUES, nom) ? nom : 'marche';
   main.replaceChildren(...VUES[cle](arg).filter(Boolean));
   document.querySelectorAll('nav a').forEach((a) => a.getAttribute('href') === `#${cle}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (premier !== true) { scrollTo(0, 0); main.focus({ preventScroll: true }); }

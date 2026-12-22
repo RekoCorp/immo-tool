@@ -1,0 +1,7 @@
+{
+  "verifieLe": "2026-12-22",
+  "montant": { "valeur": 193948, "date": "2025", "source": "ACPR, financement de l'habitat en 2025", "url": "https://acpr.banque-france.fr/system/files/2026-07/202607_AS183_Financement_habitat_2025.pdf" },
+  "dureeMois": { "valeur": 272, "date": "2026-10", "source": "Banque de France, panorama des prêts à l'habitat", "url": "https://www.banque-france.fr/fr/publications-et-statistiques/statistiques/panorama-des-prets-lhabitat-des-menages-octobre-2026" },
+  "apport": { "valeur": 40000, "date": "2026-10", "source": "Banque de France, panorama des prêts à l'habitat", "url": "https://www.banque-france.fr/fr/publications-et-statistiques/statistiques/panorama-des-prets-lhabitat-des-menages-octobre-2026" },
+  "effort": { "valeur": 30.4, "date": "2025", "source": "ACPR, financement de l'habitat en 2025", "url": "https://acpr.banque-france.fr/system/files/2026-07/202607_AS183_Financement_habitat_2025.pdf" }
+}

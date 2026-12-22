@@ -1,0 +1,53 @@
+// Indicateurs du marché, vus du côté de l'acheteur. Pur : testé sans navigateur.
+import { capitalPour } from './finance.js';
+
+const dernier = (s) => s[s.length - 1];
+const moyenne = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+const parAn = (serie, k = 1) => { const m = new Map(); for (const p of serie) { const a = +p[0].slice(0, 4); (m.get(a) ?? m.set(a, []).get(a)).push(p[k]); } return m; };
+
+/** m² qu'un ménage moyen peut financer sans apport, en consacrant 35 % de son revenu au crédit. */
+export function surfaceFinancable(marche, taux) {
+  const { revenu, menages, duree } = marche.igedd, prix = parAn(marche.prix.serie), tx = parAn(taux);
+  const R = new Map(revenu), M = new Map(menages), Du = new Map(duree), out = [];
+  const m2 = (a, t, p) => capitalPour(R.get(a) * 1e9 / (M.get(a) * 1e3) / 12 * 0.35, t, Du.get(a) * 12) / p;
+  for (const a of [...R.keys()].sort()) if (tx.get(a)?.length >= 6 && prix.get(a)?.length === 4 && M.has(a) && Du.has(a)) out.push([String(a), m2(a, moyenne(tx.get(a)), moyenne(prix.get(a)))]);
+  const a = Math.max(...[...R.keys()].filter((x) => M.has(x) && Du.has(x)));
+  return { serie: out, actuel: m2(a, dernier(taux)[1], dernier(marche.prix.serie)[1]), revenuDe: a, moyenne: moyenne(out.map((x) => x[1])) };
+}
+
+/** Prix des logements rapporté au revenu par ménage. 1 = moyenne 1965-2000. */
+export function prixSurRevenu({ igedd }) {
+  const R = new Map(igedd.revenu), M = new Map(igedd.menages);
+  const l = igedd.prix.filter(([a]) => R.has(a) && M.has(a)).map(([a, p]) => [a, p / (R.get(a) / M.get(a))]);
+  const ref = moyenne(l.filter(([a]) => a <= 2000).map((x) => x[1]));
+  return l.map(([a, v]) => [String(a), v / ref]);
+}
+
+/** Baisse de prix qui compense une hausse de taux, à mensualité égale. */
+export const baisseEquivalente = (taux, hausse, annees = 25) => 100 * (1 - capitalPour(1, taux + hausse, annees * 12) / capitalPour(1, taux, annees * 12));
+
+const sens = (v, bon, mauvais) => bon < mauvais ? (v <= bon ? 1 : v >= mauvais ? -1 : 0) : (v >= bon ? 1 : v <= mauvais ? -1 : 0);
+
+export function indicateurs(meta, marche) {
+  const idx = meta.indices.ensemble, taux = meta.taux, credit = dernier(taux), etat = dernier(marche.etat), v = marche.ventes;
+  const prix1 = 100 * (dernier(idx)[1] / idx[idx.length - 5][1] - 1), dt = credit[1] - taux[taux.length - 7][1], ecart = etat[1] - credit[1];
+  const ventes1 = 100 * (dernier(v)[1] / v[v.length - 13][1] - 1), s = surfaceFinancable(marche, taux), ds = 100 * (s.actuel / s.moyenne - 1), pr = dernier(prixSurRevenu(marche));
+  return [
+    { cle: 'prix', nom: 'Prix sur un an', v: prix1, date: dernier(idx)[0], sens: sens(prix1, -0.5, 2) },
+    { cle: 'ventes', nom: 'Nombre de ventes sur un an', v: ventes1, date: dernier(v)[0], sens: sens(ventes1, -3, 5), n: dernier(v)[1] },
+    { cle: 'taux', nom: 'Taux des crédits sur six mois', v: dt, date: credit[0], sens: sens(dt, -0.1, 0.1), niveau: credit[1] },
+    { cle: 'pression', nom: 'Pression sur les taux à venir', v: ecart, date: etat[0], sens: sens(ecart, -1, 0.25), etat: etat[1], credit: credit[1] },
+    { cle: 'surface', nom: 'Surface finançable', v: ds, date: credit[0], sens: sens(ds, 5, -5), m2: s.actuel, moyenne: s.moyenne },
+    { cle: 'revenu', nom: 'Prix comparés aux revenus', v: pr[1], date: pr[0], sens: sens(pr[1], 1.1, 1.3) },
+  ];
+}
+
+export function synthese(ind) {
+  const n = ind.reduce((a, i) => a + i.sens, 0), g = (k) => ind.find((i) => i.cle === k).sens;
+  const nego = g('prix') + g('ventes'), credit = g('taux') + g('pression');
+  const titre = n >= 3 ? 'Moment plutôt favorable aux acheteurs' : n <= -3 ? 'Moment plutôt défavorable aux acheteurs' : 'Moment contrasté';
+  const a = nego > 0 ? 'Vous êtes en position de négocier' : nego < 0 ? 'Les vendeurs ont la main' : 'Le rapport de force est équilibré';
+  const b = credit < 0 ? 'le crédit devient plus cher' : credit > 0 ? 'le crédit devient moins cher' : 'le crédit est stable';
+  const conseil = nego > 0 && credit < 0 ? 'Négociez ferme sur le prix, et faites fixer votre taux tôt.' : nego > 0 ? 'Rien ne presse : comparez et négociez.' : credit < 0 ? "N'achetez que sous votre prix plafond : la hausse des taux finit par peser sur les prix." : 'Le bon moment dépend surtout du bien et de votre durée de détention.';
+  return { titre, texte: `${a}, ${nego > 0 && credit < 0 || nego < 0 && credit > 0 ? 'mais' : 'et'} ${b}. ${conseil}`, score: n };
+}

@@ -4,6 +4,14 @@ import { pret, capitalPour, fraisAcquisition, meilleurRegime, acheterOuLouer, pr
 export const departement = (code) => code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
 export const loyerM2 = (c, type, pieces) => !c ? null : type === 'mai' ? c.lm : pieces > 0 && pieces <= 2 ? c.lp ?? c.la : pieces >= 3 ? c.lg ?? c.la : c.la;
 
+/** Indice INSEE le plus local disponible pour ramener une vente passée au prix d'aujourd'hui. */
+export function indiceLocal(meta, dep, type) {
+  const zone = dep === '69' && type === 'app' ? 'A_69123' : ['75', '77', '78', '91', '92', '93', '94', '95'].includes(dep) ? `D${dep}`
+    : ['02', '59', '60', '62', '80'].includes(dep) ? 'R32' : ['01', '03', '07', '15', '26', '38', '42', '43', '63', '69', '73', '74'].includes(dep) ? 'R84'
+      : ['04', '05', '06', '13', '83', '84'].includes(dep) ? 'R93' : dep.startsWith('97') ? 'FR-D976' : 'PR';
+  return meta.indicesLocaux?.[zone]?.[type] ?? meta.indices?.[type];
+}
+
 /** Taux retenu à défaut de devis : dernière moyenne publiée des crédits signés en France. */
 export function tauxReference(meta) {
   const t = meta.taux?.length ? meta.taux[meta.taux.length - 1] : null;

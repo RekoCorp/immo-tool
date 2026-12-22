@@ -3,6 +3,7 @@
 Données FICTIVES, réservées aux tests et à l'aperçu local :
     python tests/miroir.py   →  construit dist/ avec des données inventées
 """
+import csv
 import datetime as dt
 import gzip
 import http.server
@@ -13,6 +14,7 @@ import os
 import random
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import threading
@@ -20,6 +22,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "scripts"))
 ENTETE = ("id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,adresse_numero,adresse_suffixe,"
           "adresse_nom_voie,adresse_code_voie,code_postal,code_commune,nom_commune,code_departement,ancien_code_commune,"
           "ancien_nom_commune,id_parcelle,ancien_id_parcelle,numero_volume,lot1_numero,lot1_surface_carrez,lot2_numero,"
@@ -75,16 +78,67 @@ def loyers(fact):
     return "\n".join(out).encode("cp1252")
 
 
-def trimestres():
-    return [(a, t) for a in range(2000, 2027) for t in range(1, 5) if (a, t) <= (2026, 3)]
+def etat(a, _m=1):
+    return round(8 + (a - 1970) * .7 if a < 1981 else max(.1, 15.7 - (a - 1981) * .39) if a < 2022 else 1.7 + (a - 2022) * .7, 2)
+
+
+def xls(feuilles) -> bytes:
+    import xlwt
+    w = xlwt.Workbook()
+    for i, lignes in enumerate(feuilles):
+        f = w.add_sheet(f"f{i}")
+        for y, l in enumerate(lignes):
+            for x, v in enumerate(l):
+                if v != "":
+                    f.write(y, x, v)
+    b = io.BytesIO()
+    w.save(b)
+    return b.getvalue()
 
 
 def reponse(chemin: str):
     c = unquote(chemin)
-    if c.endswith("geo-dvf/latest/csv/"):
-        return "".join(f'<a href="/geo-dvf/latest/csv/{a}/">{a}/</a>' for a in range(2021, 2026)).encode()
-    if m := re.search(r"csv/(20\d\d)/full\.csv\.gz", c):
+    if "demandes-de-valeurs-foncieres-geolocalisees" in c:
+        t = [f"DVF {a}" for a in range(2021, 2026)] + ["DVF juillet 2021 - juin 2026 - fichier unique"]
+        return json.dumps({"resources": [{"title": x, "format": "csv.gz", "url": f"https://static.test/dvf-{x[4:8]}.csv.gz"} for x in t]}).encode()
+    if m := re.search(r"dvf-(20\d\d)\.csv\.gz", c):
         return dvf(int(m.group(1)))
+    if "statistiques-dvf" in c:
+        return json.dumps({"resources": [{"title": "Statistiques totales DVF", "format": "csv", "last_modified": "2026-10-21T10:00", "url": "https://static.test/etalab.csv"}]}).encode()
+    if c.endswith("etalab.csv"):
+        import construire_donnees as P
+        vs = {}
+        for a in range(2021, 2026):
+            for code, t, v in P.ventes_de(csv.DictReader(io.StringIO(gzip.decompress(dvf(a)).decode()))):
+                vs.setdefault(code, {"app": [], "mai": []})[t].append(v[1] / v[2])
+        f = lambda l: f"{len(l)},0,{statistics.median(l):.0f}" if l else ",,"  # noqa: E731
+        return ("code_geo,echelle_geo,nb_ventes_whole_appartement,x,med_prix_m2_whole_appartement,nb_ventes_whole_maison,y,med_prix_m2_whole_maison\n"
+                + "\n".join(f"{k},commune,{f(v['app'])},{f(v['mai'])}" for k, v in vs.items())).encode()
+    if "stats.bis.org" in c:
+        reel = ".R.628" in c
+        niv = lambda x: 60 + 65 / (1 + math.exp(-(x - 2006) / 3)) - (5 if x > 2023.25 else 0) if x >= 1996.25 else 62.4 * 1.055 ** (x - 1996)  # noqa: E731
+        return ("FREQ,TIME_PERIOD,OBS_VALUE\n" + "\n".join(f"Q,{a}-Q{t},{niv(a + t / 4) / ((1.035 ** (a + t / 4 - 2010)) if reel else 1):.4f}"
+                for a in range(1970, 2027) for t in range(1, 5) if (a, t) <= (2026, 2))).encode()
+    if "sdmx.oecd.org" in c:
+        return ("TIME_PERIOD,OBS_VALUE\n" + "\n".join(f"{a}-{m:02d},{etat(a):.4f}" for a in range(1960, 2027) for m in range(1, 13) if (a, m) <= (2026, 11))).encode()
+    if "a1048.html" in c:
+        return b'<a href="IMG/xls/valeur-immobilier-depuis-1800_clex.xls">x</a>'
+    if "valeur-immobilier-depuis-1800" in c:
+        an = [float(a) for a in range(1965, 2026)]
+        return xls([[["Séries"]] + [["Série", "Series", ""] + an]
+                    + [["Indice des prix à la consommation (€, base 2000)", "", ""] + [round(1.035 ** (a - 2000), 4) for a in an],
+                       ["Revenu disponible des ménages (milliards d'€)", "", ""] + [round(850 * 1.033 ** (a - 2000), 1) for a in an],
+                       ["Nombre de ménages (y compris DOM) (milliers)", "", ""] + [24000 + 310 * (a - 2000) for a in an],
+                       ["Indice du prix des logements, France (€, base 2000)", "", ""] + [round(1.045 ** (a - 2000), 4) for a in an],
+                       ["Nombre de transactions de logements anciens", "", ""] + [700000.0 + 4000 * (a - 1965) for a in an],
+                       ["Durée des prêts pour l'achat d'une résidence principale dans l'ancien (années)", "", ""] + [round(13 + (a - 1965) / 6, 2) for a in an]]])
+    if "nombre-vente-maison-appartement-ancien" in c:
+        base, l = dt.date(1899, 12, 30), [["", "Fin", "", "En milliers"]]
+        for a in range(2000, 2030):
+            for m in range(1, 13):
+                f = (dt.date(a + m // 12, m % 12 + 1, 1) - dt.timedelta(days=1) - base).days
+                l.append(["", float(f), float(f), 700.0 + 4 * (a - 1965) + m / 12 if (a, m) <= (2026, 10) else ""])
+        return xls([[["Liens"]], l])
     if "geo.api.gouv.fr" in c:
         arr = "arrondissement" in c
         l = [dict(nom=n, code=k, codesPostaux=[cp], population=p, codeDepartement=k[:2],
@@ -115,14 +169,18 @@ def reponse(chemin: str):
     if "fiscalite-locale" in c:
         return b'{"results":[{"exercice":"2025"}]}'
     if "bdm.insee.fr" in c:
-        s = ""
-        for i, k in enumerate(("010567059", "010567057", "010567061")):
-            obs = "".join(f'<Obs TIME_PERIOD="{a}-Q{t}" OBS_VALUE="{60 + 65 / (1 + math.exp(-(a + t / 4 - 2006) / 3)) - (5 if (a, t) > (2023, 1) else 0) + i * .3:.1f}" OBS_STATUS="A"/>' for a, t in reversed(trimestres()))
-            s += f'<Series IDBANK="{k}" FREQ="T">{obs}</Series>'
-        return s.encode()
+        x = ""
+        for zone in ("FM", "PR", "D75", "R84", "R93", "A_69123"):
+            for i, k in enumerate(("IPLA_E", "IPLA_A", "IPLA_M")):
+                obs = "".join(f'<Obs TIME_PERIOD="{a}-Q{t}" OBS_VALUE="{60 + 65 / (1 + math.exp(-(a + t / 4 - 2006) / 3)) - (5 if (a, t) > (2023, 1) else 0) + i * .3:.1f}" OBS_STATUS="A"/>'
+                              for a in range(1996, 2027) for t in range(1, 5) if (a, t) <= (2026, 3))
+                x += f'<Series REF_AREA="{zone}" CORRECTION="CVS" INDICATEUR="{k}" IDBANK="1">{obs}</Series><Series REF_AREA="{zone}" CORRECTION="BRUT" INDICATEUR="{k}" IDBANK="2"></Series>'
+        return x.encode()
     if "api.db.nomics.world" in c:
-        p = [(a, m) for a in range(2003, 2027) for m in range(1, 13) if (a, m) <= (2026, 10)]
-        val = lambda a, m: round(4.5 - 3.4 * min(1, max(0, (a - 2008) / 13)) if a < 2022 else min(3.6, 1.1 + (a - 2022) * 1.5 + m * .1) if a < 2024 else 3.1 + (a - 2025) * .25 + m * .01, 2)  # noqa: E731
+        debut = 1986 if "/IRS/" in c else 2017 if c.endswith(".P?observations=1&metadata=0") else 2003
+        p = [(a, m) for a in range(debut, 2027) for m in range(1, 13) if (a, m) <= (2026, 10)]
+        taux = lambda a, m: round(4.5 - 3.4 * min(1, max(0, (a - 2008) / 13)) if a < 2022 else min(3.6, 1.1 + (a - 2022) * 1.5 + m * .1) if a < 2024 else 3.1 + (a - 2025) * .25 + m * .01, 2)  # noqa: E731
+        val = etat if "/IRS/" in c else (lambda a, m: 9000 + 300 * (a - 2017) + 50 * m) if ".A.B.A." in c else taux
         return json.dumps({"series": {"docs": [{"period": [f"{a}-{m:02d}" for a, m in p], "value": [val(a, m) for a, m in p]}]}}).encode()
     if "taux-dusure-2026-q4" in c:
         r = [("Prêts à taux fixe d&#039;une durée inférieure à 10 ans", "3,07", "4,09"), ("Prêts à taux fixe d'une durée comprise entre 10 ans et moins de 20 ans", "3,51", "4,68"),
@@ -155,5 +213,5 @@ if __name__ == "__main__":
     d = RACINE / "dist"
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(RACINE / "site", d)
-    subprocess.run([sys.executable, RACINE / "scripts/construire_donnees.py", "--sortie", d / "data", "--cache", RACINE / ".cache-test"], check=True)
+    subprocess.run([sys.executable, RACINE / "scripts/construire_donnees.py", "--sortie", d / "data", "--cache", RACINE / ".cache-test", "--dvf", RACINE / ".cache-test/dvf"], check=True)
     print("Aperçu avec données FICTIVES :  python -m http.server -d dist 8000")

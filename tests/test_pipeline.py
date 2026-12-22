@@ -52,7 +52,7 @@ class Pipeline(unittest.TestCase):
         cls.serveur = miroir.lancer()
         cls.tmp = tempfile.TemporaryDirectory()
         cls.d = Path(cls.tmp.name)
-        P.construire(cls.d / "data", cls.d / "cache")
+        P.construire(cls.d / "data", cls.d / "cache", cls.d / "dvf")
 
     @classmethod
     def tearDownClass(cls):
@@ -86,8 +86,31 @@ class Pipeline(unittest.TestCase):
         m = self.lire("meta.json")
         self.assertEqual(m["usure"]["99"], {"moyen": 4.05, "usure": 5.4})
         self.assertEqual(m["indices"]["ensemble"][-1][0], "2026-T3")
+        self.assertIn("A_69123", m["indicesLocaux"])
+        self.assertEqual(m["taux"][0][0], "2003-01")
+        self.assertTrue(all(c["ok"] for c in m["controles"]), m["controles"])
+        self.assertEqual(len(m["controles"]), 5)
         self.assertTrue(all(s["etat"] == "ok" for s in m["sources"]), m["sources"])
         self.assertTrue(m["france"]["app"]["m"])
+
+    def test_historique_depuis_1970(self):
+        m = self.lire("marche.json")
+        s = m["prix"]["serie"]
+        self.assertEqual((s[0][0], s[-1][0], m["etat"][0][0]), ("1970-T1", "2026-T3", "1970-01"))
+        # Au dernier point connu de l'inflation, euros courants et euros constants coïncident.
+        p = next(x for x in s if x[0] == m["prix"]["eurosDe"])
+        self.assertEqual(p[1], p[2])
+        self.assertGreater(s[0][2], s[0][1])
+        # La moyenne des quatre trimestres de référence redonne le prix moyen observé.
+        ref = [x[1] for x in s if x[0].startswith("2025")]
+        self.assertAlmostEqual(sum(ref) / 4, m["prixMoyen"], delta=2)
+        self.assertEqual(m["ventes"][-1][0], "2026-10")
+        self.assertEqual(m["igedd"]["duree"][-1][0], 2025)
+
+    def test_controle_bloque_si_medianes_fausses(self):
+        faux = {"etalab": {"1": [500, 2000, 0, None]}, "etat": {}, "bri": [], "indices": {}, "ventes": [], "igedd": {}}
+        with self.assertRaises(RuntimeError):
+            P.controles({"1": {"app": [("2025-01-01", 150000, 50, 2, 0, 0, 0, "")] * 200, "mai": []}}, faux)
 
     def test_source_en_panne_reprend_la_copie(self):
         def panne():
@@ -99,7 +122,7 @@ class Pipeline(unittest.TestCase):
 
     def test_dvf_vide_arrete_tout(self):
         with mock.patch.dict(os.environ, {"IMMO_MIN_VENTES": "999999999"}), self.assertRaises(RuntimeError):
-            P.charger_dvf(self.d)
+            P.charger_dvf(self.d / "dvf")
 
 
 if __name__ == "__main__":

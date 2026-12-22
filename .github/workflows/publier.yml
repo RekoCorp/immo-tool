@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths-ignore: ['secours/**', '**.md']
   schedule:
-    - cron: '17 3 5 * *'   # le 5 de chaque mois
+    - cron: '17 3 * * 2'   # chaque mardi
   workflow_dispatch:
     inputs:
       collecte:
@@ -31,6 +31,7 @@ jobs:
         with: { python-version: '3.13' }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: '22', package-manager-cache: false }
+      - run: pip install -q xlrd==2.0.1 xlwt==1.3.0
       - name: Tests (aucune publication si un calcul est faux)
         run: npm test
       - name: Reprendre les données déjà collectées
@@ -40,13 +41,21 @@ jobs:
           path: donnees
           key: donnees-${{ hashFiles('scripts/*.py') }}-${{ github.run_id }}
           restore-keys: donnees-${{ hashFiles('scripts/*.py') }}-
+      - name: Repérer l'édition des ventes en cours
+        id: dvf
+        run: echo "sig=$(python scripts/construire_donnees.py --signature)" >> "$GITHUB_OUTPUT"
+      - name: Reprendre les ventes déjà téléchargées
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: dvf-brut
+          key: dvf-${{ steps.dvf.outputs.sig }}
       - name: Collecter les sources publiques
         id: collecte
         run: |
           if [ -f donnees/meta.json ]; then
             echo "Données déjà en cache, collecte inutile."
           else
-            python scripts/construire_donnees.py --sortie donnees --cache secours
+            python scripts/construire_donnees.py --sortie donnees --cache secours --dvf dvf-brut
             echo "faite=oui" >> "$GITHUB_OUTPUT"
           fi
       - name: Contrôler la vraisemblance des données
@@ -76,7 +85,7 @@ jobs:
       - id: d
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
-  # Copie de secours des sources secondaires. Ce commit mensuel évite aussi que GitHub
+  # Copie de secours des sources secondaires. Ce commit régulier évite aussi que GitHub
   # désactive la planification après 60 jours sans activité sur le dépôt.
   archiver:
     needs: [construire, publier]

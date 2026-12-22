@@ -1,7 +1,7 @@
 import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, coche, suggestions, table, montants, externe } from './ui.js';
 import { D, VILLES, chercherAdresse, ventesAutour, risques, dpeAutour } from './donnees.js';
 import { estimer } from './estimation.js';
-import { analyser, hypotheses, REGIMES } from './analyse.js';
+import { analyser, hypotheses, indiceLocal, REGIMES } from './analyse.js';
 import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };
@@ -51,7 +51,7 @@ export function vueOffre() {
     if (defiler) resultat.replaceChildren(h('p', { class: 'attente' }, 'Comparaison avec les ventes voisines…'));
     let panne = false;
     try {
-      const idx = D.meta.indices?.[o.type];
+      const idx = indiceLocal(D.meta, o.code.startsWith('97') ? o.code.slice(0, 3) : o.code.slice(0, 2), o.type);
       if (cle !== cleVentes) { ventes = c ? await ventesAutour(c, o.type, false) : []; cleVentes = cle; }
       est = estimer(ventes, cible, idx);
       if ((!est || est.effectif < 10) && c && !VILLES.has(c.code)) {
@@ -101,7 +101,7 @@ export function vueOffre() {
         table(['Régime fiscal', '#Trésorerie/mois', '#Impôts la 1re année', '#Gain final'], a.regimes.map((x, i) => h('tr', { class: i === 0 ? 'retenu' : null }, h('td', { class: 'long' }, REGIMES[x.regime], !x.valide && ' (plafond de loyers dépassé)'), h('td', { class: 'n' }, eur(x.tresorerieMois)), h('td', { class: 'n' }, eur(x.ans[0].impot)), h('td', { class: 'n' }, eur(x.gain))))),
         h('p', { class: 'doux' }, `Meublé : loyer majoré de 10 % et ${eur(70 * o.surface)} de meubles. ${c?.lf === 0 ? "Le loyer de marché est estimé sur plusieurs communes voisines, faute d'annonces ici : vérifiez-le. " : ''}Un impôt négatif est une économie sur vos autres revenus.`)),
 
-      est && h('section', {}, h('h2', {}, 'Les ventes comparables'), h('p', { class: 'doux' }, `${nb(est.retenues.length)} ventes utilisées${est.portee ? `, surtout à moins de ${est.portee < 1 ? `${est.portee * 1000} m` : `${nb(est.portee)} km`}` : ' dans la commune'}. ${est.erreur != null ? `Rejouée sur les ventes voisines, cette méthode se trompe de ${pct(est.erreur, 0)} en médiane. ` : ''}Confiance ${est.confiance}.`),
+      est && h('section', {}, h('h2', {}, 'Les ventes comparables'), h('p', { class: 'doux' }, `${nb(est.retenues.length)} ventes utilisées${est.portee ? `, surtout à moins de ${est.portee < 1 ? `${est.portee * 1000} m` : `${nb(est.portee)} km`}` : ' dans la commune'}. ${est.erreur != null ? `Rejouée sur les ventes voisines, cette méthode se trompe de ${pct(est.erreur, 0)} en médiane. ` : ''}${est.seconde ? `Un second calcul indépendant donne ${eur(est.seconde)}/m², soit ${pct(Math.abs(est.divergence), 0)} d'écart. ` : ''}Confiance ${est.confiance}.`),
         table(['Date', 'Rue', '#Surface', '#Prix', '#€/m² actualisé'], est.comparables.map((x) => h('tr', {}, h('td', {}, periode(x.v[0].slice(0, 7))), h('td', { class: 'long' }, x.v[7] || '–'), h('td', { class: 'n' }, `${nb(x.v[2])} m²`), h('td', { class: 'n' }, eur(x.v[1])), h('td', { class: 'n' }, nb(x.pm2))))),
         h('p', { class: 'doux' }, "L'état, l'étage, la vue et l'extérieur ne figurent pas dans ces ventes. À vous de les juger sur place.")),
       autour(),

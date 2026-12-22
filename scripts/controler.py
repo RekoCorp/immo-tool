@@ -3,6 +3,7 @@
 
     python scripts/controler.py donnees
 """
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -44,6 +45,24 @@ def controler(d: Path) -> list[str]:
             pb.append(f"ventes manquantes pour {x['code']}")
             break
     m = json.loads((d / "meta.json").read_text("utf-8"))
+    age = (dt.date.today() - dt.date.fromisoformat(m["dvfFin"])).days
+    print(f"  ventes jusqu'au {m['dvfFin']} ({age} jours)")
+    if age > 400:
+        pb.append(f"ventes vieilles de {age} jours : l'adresse de la source a-t-elle changé ?")
+    ma = json.loads((d / "marche.json").read_text("utf-8"))
+    for nom, serie, mois in (("taux des crédits", m["taux"], 5), ("taux de l'État", ma["etat"], 4), ("prix au m²", ma["prix"]["serie"], 9), ("ventes", ma["ventes"], 7)):
+        p = serie[-1][0]
+        fin = int(p[:4]) * 12 + (int(p[6]) * 3 if "T" in p else int(p[5:7]))
+        retard = dt.date.today().year * 12 + dt.date.today().month - fin
+        print(f"  {nom:<18} {serie[0][0]} à {p} ({retard} mois), dernier : {serie[-1][1]}")
+        if retard > mois:
+            print(f"::warning::{nom} : dernier point vieux de {retard} mois")
+    if ma["prix"]["serie"][0][0] != "1970-T1" or not 2500 <= ma["prixMoyen"] <= 5000:
+        pb.append(f"historique des prix incohérent : {ma['prix']['serie'][0]}, {ma['prixMoyen']}")
+    for x in m["controles"]:
+        print(f"  contrôle {x['nom']} : écart {x['ecart']} %, {'conforme' if x['ok'] else 'À VÉRIFIER'}. {x['aide']}")
+    v20 = sorted((x for x in v if x["pop"] >= 10000 and x["pa"] and x["na"] >= 30), key=lambda x: -x["pa"])[:12]
+    print("  plus chères : " + ", ".join(f"{x['nom']} {x['pa']}" for x in v20))
     for s in m["sources"]:
         print(f"  {s['cle']:<10} {s['etat']:<7} {s['date']}")
     return pb

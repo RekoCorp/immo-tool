@@ -1,7 +1,7 @@
 # Prix plafond
 
 Savoir si un logement vaut son prix en France, jusqu'où monter, et avec quel prêt.
-Site statique gratuit : ni serveur, ni clé d'API, ni IA. Les données se rafraîchissent seules le 5 de chaque mois.
+Site statique gratuit : ni serveur, ni clé d'API, ni IA. Les données se rafraîchissent seules chaque mardi.
 
 ## Mise en ligne
 
@@ -15,6 +15,7 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 
 | Écran | Question |
 |---|---|
+| Marché | Est-ce le moment d'acheter ? Prix et taux depuis 1970, six signaux |
 | Offre | Le prix est-il bon ? Quel est mon plafond ? Quelle première offre ? Quels points bloquent ? |
 | Villes | Où acheter ? Comment évoluent les prix, par mois, trimestre, année ? Pourquoi ? |
 | Prêt | Mon taux est-il bon ? Combien coûte le crédit, sur quelle durée, combien puis-je emprunter ? |
@@ -26,6 +27,9 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 |---|---|---|
 | Ventes réelles | DVF géolocalisé, data.gouv.fr | semestriel |
 | Indice des prix | Notaires-INSEE, API BDM | trimestriel |
+| Prix et taux depuis 1970 | BRI, INSEE, OCDE, BCE | mensuel ou trimestriel |
+| Revenus, durée des prêts, nombre de ventes | IGEDD | mensuel ou annuel |
+| Contrôle de nos médianes | Statistiques DVF d'Etalab | semestriel |
 | Taux de crédit | BCE, secours DBnomics | mensuel |
 | Taux d'usure | Banque de France | trimestriel, à la main |
 | Loyers | Carte des loyers, ANIL | annuel |
@@ -37,7 +41,9 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 Le taux d'usure se met à jour à la main chaque trimestre dans `secours/usure.json` : la Banque de France
 refuse les robots de GitHub. Périmé, il alerte sans bloquer.
 
-L'autre point manuel : les règles légales, dans `site/regles.json`
+`site/reperes.json` contient le prêt moyen (montant, durée, apport, endettement), à relire tous les trois mois.
+
+Dernier point manuel : les règles légales, dans `site/regles.json`
 (droits de mutation, impôts, calendrier DPE). Relisez-les en janvier et en juin et mettez à jour
 `verifieLe`. Au-delà de 200 jours, le site affiche un avertissement.
 

@@ -45,7 +45,7 @@ section { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .875rem; align-items: start; }
 .champ { display: grid; gap: .25rem; min-width: 0; position: relative; } .large { grid-column: 1 / -1; }
 .champ > span, legend { font-size: .875rem; font-weight: 550; } .champ small { color: var(--encre2); font-size: .8125rem; }
-input, select { width: 100%; min-height: 2.75rem; font: inherit; font-size: 1rem; color: inherit; background: var(--fond); border: 1px solid var(--encre2); border-radius: 3px; padding: .5rem .625rem; }
+input, select { text-overflow: ellipsis; width: 100%; min-height: 2.75rem; font: inherit; font-size: 1rem; color: inherit; background: var(--fond); border: 1px solid var(--encre2); border-radius: 3px; padding: .5rem .625rem; }
 .unite { display: flex; align-items: center; position: relative; } .unite input { padding-right: 3.6rem; } .unite i { position: absolute; right: .625rem; font-style: normal; color: var(--encre2); font-size: .875rem; pointer-events: none; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0 0 .25rem; }
 .choix { display: flex; border: 1px solid var(--encre2); border-radius: 3px; overflow: hidden; }
@@ -85,3 +85,9 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .resultats { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); scroll-margin-top: 4.5rem; }
 .titre-verdict { font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.125rem); font-weight: 700; letter-spacing: -.01em; }
+.grille2 { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); } @media (min-width: 60rem) { .grille2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.signaux { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 2rem; } @media (min-width: 60rem) { .signaux { grid-template-columns: 1fr 1fr; } }
+.signaux li { display: grid; grid-template-columns: 6.5rem 1fr; gap: .75rem; padding: .75rem 0; border-top: 1px solid var(--filet); } .signaux b { font-size: .875rem; } .signaux strong { display: block; } .signaux small { display: block; color: var(--encre2); font-size: .8125rem; } .neutre b { color: var(--encre2); }
+@media (max-width: 30rem) { .signaux li { grid-template-columns: 1fr; gap: .125rem; } nav a { padding: .75rem .125rem; font-size: .9375rem; } }
+
+.deux { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }

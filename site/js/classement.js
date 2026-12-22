@@ -6,6 +6,13 @@ export const col = (c, t) => t === 'app' ? { pm2: c.pa, n: c.na, np: c.npa, e1: 
 /** Rendement brut indicatif : loyer hors charges (−10 %) rapporté au prix majoré de 8 % de frais. */
 export const rendement = (c, t) => { const x = col(c, t); return x.pm2 && x.loyer ? 100 * x.loyer * 0.9 * 12 / (x.pm2 * 1.08) : null; };
 
+/** Les villes les plus chères. Paris, Lyon et Marseille comptent pour une seule ville. */
+export function plusCheres(communes, type, popMin = 10000, combien = 20) {
+  const arrondissement = (c) => /^(751\d\d|6938\d|132\d\d)$/.test(c.code) && c.nom.includes('Arrondissement');
+  return communes.filter((c) => !arrondissement(c) && c.pop >= popMin && col(c, type).pm2 && col(c, type).n >= 30)
+    .map((c) => ({ c, ...col(c, type) })).sort((a, b) => b.pm2 - a.pm2).slice(0, combien);
+}
+
 export function classer(communes, f) {
   const l = communes.filter((c) => { const x = col(c, f.type); return x.pm2 && x.n >= 15 && c.pop >= (f.popMin ?? 0) && !VILLES.has(c.code) && (!f.dep || c.dep === f.dep) && (!f.budget || x.pm2 * f.surface * 1.08 <= f.budget); })
     .map((c) => ({ c, ...col(c, f.type), r: rendement(c, f.type) }));

@@ -125,3 +125,49 @@ test('classement : respecte budget et population', () => {
   const l = classer([v('01001', 2000, 50000), v('01002', 6000, 50000), v('01003', 2000, 100)], { projet: 'louer', type: 'app', surface: 50, budget: 150000, popMin: 1000 });
   assert.deepEqual(l.map((x) => x.c.code), ['01001']);
 });
+
+
+// ---- Vérification indépendante des prêts : on rejoue la vie du prêt, mois par mois, en centimes entiers.
+test('1 000 prêts au hasard : la formule et le tableau en centimes concordent', () => {
+  let g = 42; const alea = (a, b) => { g = g * 16807 % 2147483647; return a + (b - a) * g / 2147483647; };
+  for (let k = 0; k < 1000; k++) {
+    const capital = Math.round(alea(20000, 800000)), taux = Math.round(alea(5, 700)) / 100, annees = Math.round(alea(5, 30)), n = annees * 12;
+    const p = F.pret({ capital, taux, annees, assurance: 0.3, frais: 2000 });
+    const mens = Math.round(p.mensualite * 100);
+    let reste = capital * 100, interets = 0;
+    for (let i = 0; i < n; i++) { const int = Math.round(reste * taux / 1200); interets += int; reste -= mens - int; }
+    assert.ok(Math.abs(reste) / 100 < n * 0.02 * (1 + taux / 100) ** annees, `solde ${reste / 100} €`);   // arrondis au centime seulement
+    proche(p.interets, (interets + reste) / 100, 15);
+    // TAEG : la valeur actuelle de toutes les mensualités doit redonner la somme reçue.
+    const i = (1 + p.taeg / 100) ** (1 / 12) - 1;
+    let va = 0; for (let m = 1; m <= n; m++) va += p.total / (1 + i) ** m;
+    proche(va, capital - 2000, 0.5);
+  }
+});
+
+const Mo = await import('../site/js/moment.js');
+const { plusCheres } = await import('../site/js/classement.js');
+const { indiceLocal } = await import('../site/js/analyse.js');
+test('hausse de taux et baisse de prix équivalente', () => {
+  const b = Mo.baisseEquivalente(3.38, 1, 25);
+  proche(F.mensualite(200000 * (1 - b / 100), 4.38, 300), F.mensualite(200000, 3.38, 300), 0.01);
+});
+test('surface finançable recalculée à la main', () => {
+  const m = { prix: { serie: [1, 2, 3, 4].map((t) => [`2024-T${t}`, 3000, 3000]) }, igedd: { revenu: [[2024, 1800]], menages: [[2024, 30000]], duree: [[2024, 20]] } };
+  const taux = Array.from({ length: 12 }, (_, i) => [`2024-${String(i + 1).padStart(2, '0')}`, 3.5]);
+  const s = Mo.surfaceFinancable(m, taux);
+  proche(s.actuel, F.capitalPour(5000 * .35, 3.5, 240) / 3000, 0.001);
+  proche(s.serie[0][1], s.actuel, 0.001);
+});
+test('synthèse : négociation favorable et crédit défavorable', () => {
+  const i = (cle, sens) => ({ cle, sens }), s = Mo.synthese([i('prix', 1), i('ventes', 0), i('taux', -1), i('pression', -1), i('surface', 0), i('revenu', -1)]);
+  assert.equal(s.titre, 'Moment contrasté'); assert.match(s.texte, /négocier, mais le crédit devient plus cher/);
+});
+test('villes les plus chères : Paris une seule fois, sans arrondissement', () => {
+  const v = (code, nom, pa, pop) => ({ code, nom, dep: '75', pa, na: 50, pop });
+  assert.deepEqual(plusCheres([v('75056', 'Paris', 9700, 2e6), v('75107', 'Paris 7e Arrondissement', 14000, 5e4), v('92051', 'Neuilly-sur-Seine', 10500, 6e4), v('83119', 'Village', 12000, 5000)], 'app').map((x) => x.c.nom), ['Neuilly-sur-Seine', 'Paris']);
+});
+test('indice local puis national', () => {
+  const m = { indices: { app: 'FM' }, indicesLocaux: { D75: { app: 'paris' }, PR: { app: 'province' } } };
+  assert.deepEqual(['75', '49', '69'].map((d) => indiceLocal(m, d, 'app')), ['paris', 'province', 'FM']);
+});
