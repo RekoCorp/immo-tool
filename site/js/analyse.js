@@ -1,0 +1,108 @@
+// Transforme une offre, une estimation et des règles en décision. Pur : testé sans navigateur.
+import { pret, capitalPour, fraisAcquisition, meilleurRegime, acheterOuLouer, prixMax, REGIMES } from './finance.js';
+
+export const departement = (code) => code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
+export const loyerM2 = (c, type, pieces) => !c ? null : type === 'mai' ? c.lm : pieces > 0 && pieces <= 2 ? c.lp ?? c.la : pieces >= 3 ? c.lg ?? c.la : c.la;
+
+/** Taux retenu à défaut de devis : dernière moyenne publiée des crédits signés en France. */
+export function tauxReference(meta) {
+  const t = meta.taux?.length ? meta.taux[meta.taux.length - 1] : null;
+  return t ? { taux: t[1], date: t[0] } : { taux: 4, date: null };
+}
+export const tauxUsure = (meta, annees) => meta.usure?.[annees < 10 ? '10' : annees < 20 ? '20' : '99'] ?? null;
+
+/** Complète les champs laissés vides par des hypothèses affichées comme telles. */
+export function hypotheses(o, fin, commune, meta) {
+  const loc = o.projet === 'louer', lm2 = loyerM2(commune, o.type, o.pieces), s = o.surface ?? 0;
+  const loyer = o.loyer ?? (lm2 ? Math.round(lm2 * 0.9 * s) : null);   // la source inclut les charges : on retire 10 %
+  return {
+    travaux: o.travaux ?? 0, annees: Math.min(30, Math.max(1, fin.annees ?? 25)), taux: fin.taux ?? tauxReference(meta).taux,
+    assurance: fin.assurance ?? 0.3, apport: fin.apport ?? Math.round((o.prix ?? 0) * 0.1), credits: fin.credits ?? 0,
+    revenus: fin.revenus ?? null, tmi: fin.tmi != null ? +fin.tmi : 30, primo: !!fin.primo && !loc, loyer,
+    copro: o.copro ?? (o.type === 'app' ? Math.round((loc ? 12 : 30) * s) : 0), taxeFonciere: o.taxeFonciere ?? Math.round(loyer ?? 0),
+    vacance: o.vacance ?? (['A bis', 'A', 'B1'].includes(commune?.zone) ? 5 : 8), horizon: Math.min(30, Math.max(1, Math.round(o.horizon ?? (loc ? 15 : 8)))),
+    haussePrix: o.haussePrix ?? 1, hausseLoyer: o.hausseLoyer ?? 1, tresorerieMin: o.tresorerieMin ?? 0, gestion: o.gestion ?? 0,
+  };
+}
+
+const fraisBanque = (capital) => capital > 0 ? 500 + capital * 0.012 : 0;   // dossier et garantie, ordre de grandeur
+
+export function financer(prix, o, H, regles) {
+  const notaire = fraisAcquisition(prix, departement(o.code ?? '00'), { neuf: !!o.neuf, primo: H.primo }, regles);
+  const avant = prix + notaire.total + H.travaux;
+  const capital = avant > H.apport ? (avant + 500 - H.apport) / (1 - 0.012) : 0;
+  const frais = fraisBanque(capital);
+  return { notaire, frais, coutTotal: avant + frais, ...{ pret: pret({ capital, taux: H.taux, annees: H.annees, assurance: H.assurance, frais }) } };
+}
+
+export function analyser(o, fin, est, { commune, regles, meta }) {
+  const H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer', F = financer(o.prix, o, H, regles);
+  const valeur = est && { bas: est.bas * o.surface, milieu: est.mediane * o.surface, haut: est.haut * o.surface };
+  const total = o.prix + H.travaux, r = { H, financement: F, valeur, total, alertes: [], limites: [] };
+  const alerte = (niveau, titre, texte, lien) => r.alertes.push({ niveau, titre, texte, lien });
+  const e0 = (x) => `${Math.round(x).toLocaleString('fr-FR')} €`;
+
+  // --- argent
+  const revenusBanque = H.revenus == null ? null : H.revenus + (loc && H.loyer ? H.loyer * 0.7 : 0);
+  r.effort = revenusBanque ? 100 * (F.pret.total + H.credits) / revenusBanque : null;
+  if (loc && H.loyer) {
+    const base = (prix) => { const f = financer(prix, o, H, regles); return { prix, fraisNotaire: f.notaire.total, travaux: H.travaux, meubles: 70 * o.surface, fraisBanque: f.frais, apport: H.apport, taux: H.taux, annees: H.annees, assurance: H.assurance, loyer: H.loyer, primeMeuble: 10, vacance: H.vacance, copro: H.copro, taxeFonciere: H.taxeFonciere, assurancePno: 150, gestion: H.gestion, entretien: 4, tmi: H.tmi, horizon: H.horizon, haussePrix: H.haussePrix, hausseLoyer: H.hausseLoyer }; };
+    r.regimes = meilleurRegime(base(o.prix), regles); r.location = r.regimes[0];
+    r.limites.push({ nom: 'Rentabilité', aide: `trésorerie d'au moins ${e0(H.tresorerieMin)} par mois`, prix: prixMax((p) => meilleurRegime(base(p), regles).some((x) => x.valide && x.tresorerieAn1 >= H.tresorerieMin && x.tresorerieMois >= H.tresorerieMin), 3e6) });
+  } else if (!loc && H.loyer) {
+    r.acheterLouer = acheterOuLouer({ pret: { capital: F.pret.capital, taux: H.taux, annees: H.annees, assurance: H.assurance }, apport: Math.min(H.apport, F.coutTotal), valeur: valeur ? Math.min(valeur.milieu, total) : total, chargesProprio: H.copro + H.taxeFonciere + total * 0.007, loyer: H.loyer, hausseLoyer: H.hausseLoyer, haussePrix: H.haussePrix, placement: 2.5, fraisRevente: 5 });
+  }
+  if (valeur) r.limites.push({ nom: 'Marché', aide: H.travaux ? 'milieu du marché, travaux déduits' : 'milieu du marché', prix: Math.max(0, valeur.milieu - H.travaux) });
+  if (revenusBanque) {
+    const max = regles.credit.effortMax / 100 * revenusBanque - H.credits;
+    r.limites.push({ nom: 'Banque', aide: `${regles.credit.effortMax} % d'endettement`, prix: max <= 0 ? 0 : prixMax((p) => financer(p, o, H, regles).pret.total <= max, 5e6) });
+  }
+  if (r.limites.length) { r.limite = r.limites.reduce((a, b) => b.prix < a.prix ? b : a); r.plafond = Math.floor(r.limite.prix / 500) * 500; }
+  if (valeur) r.offre = Math.max(0, Math.floor(Math.min(valeur.bas - H.travaux, r.plafond ?? Infinity, o.prix) / 500) * 500);
+
+  // --- points à traiter
+  const g = regles.dpe.interdictions, annee = new Date(meta.genere).getFullYear();
+  if (loc && g[o.dpe]) {
+    if (g[o.dpe] <= annee) alerte('bloquant', `DPE ${o.dpe} : nouvelle location interdite`, `Depuis ${g[o.dpe]}, il faut des travaux avant de louer. ${regles.dpe.note}`);
+    else alerte(g[o.dpe] - annee <= 3 ? 'bloquant' : 'attention', `DPE ${o.dpe} : location interdite à partir de ${g[o.dpe]}`, `Chiffrez les travaux et déduisez-les du prix. ${regles.dpe.note}`);
+  } else if (['F', 'G'].includes(o.dpe)) alerte('attention', `DPE ${o.dpe}`, 'Factures élevées, revente plus difficile. Faites chiffrer la rénovation avant de faire une offre et déduisez-la du prix.');
+  if (!o.dpe) alerte('attention', 'DPE inconnu', "Il doit figurer dans l'annonce. Son absence est un premier signal : demandez-le avant la visite.");
+  if (r.effort > regles.credit.effortMax) alerte('bloquant', `Endettement de ${r.effort.toFixed(0)} %`, `Au-dessus de ${regles.credit.effortMax} %, la plupart des banques refusent. Augmentez l'apport, soldez un crédit ou baissez le prix.`);
+  if (H.annees > regles.credit.dureeMax) alerte('bloquant', `Prêt sur ${H.annees} ans`, `La durée est limitée à ${regles.credit.dureeMax} ans (27 dans le neuf ou avec de gros travaux).`);
+  const u = tauxUsure(meta, H.annees);
+  if (u && F.pret.capital > 0 && F.pret.taeg > u.usure) alerte('bloquant', `TAEG de ${F.pret.taeg.toFixed(2).replace('.', ',')} %, au-dessus du taux d'usure`, `La banque n'a pas le droit de prêter au-delà de ${String(u.usure).replace('.', ',')} %. Changez d'assurance ou négociez les frais.`);
+  if (r.location && r.location.tresorerieMois < H.tresorerieMin) alerte('attention', `Il faut ajouter ${e0(-r.location.tresorerieMois)} par mois`, `En moyenne sur ${H.horizon} ans, le loyer ne couvre pas crédit, charges et impôts.`);
+  if (r.acheterLouer) {
+    const b = r.acheterLouer.bascule;
+    if (b == null || b > H.horizon) alerte('attention', b == null ? 'Louer reste plus avantageux pendant 30 ans' : `Acheter devient gagnant après ${b} ans`, `Vous prévoyez d'y rester ${H.horizon} ans. Une revente trop tôt ne rembourse pas les frais d'achat.`);
+    else alerte('bon', `Acheter devient gagnant après ${b} an${b > 1 ? 's' : ''}`, `Vous prévoyez d'y rester ${H.horizon} ans, comparé à une location équivalente à ${e0(H.loyer)} par mois.`);
+  }
+  if (commune) {
+    const ev = o.type === 'app' ? commune.e1a : commune.e1m, n = o.type === 'app' ? commune.na : commune.nm;
+    if (ev != null && ev <= -3) alerte('attention', `Prix en baisse de ${Math.abs(ev).toFixed(1).replace('.', ',')} % sur un an`, 'Le temps joue pour vous : ne vous laissez pas presser et appuyez-vous sur les ventes les plus récentes.');
+    if (loc && commune.vac >= 6) alerte('attention', `${commune.vac.toFixed(1).replace('.', ',')} % de logements vides depuis plus de 2 ans`, 'La demande est faible. Vérifiez le nombre de locations concurrentes avant de croire au loyer annoncé.');
+    if (n > 0 && n < 30) alerte('attention', `${n} vente${n > 1 ? 's' : ''} en un an`, 'Peu de ventes : le bien sera long à revendre et sa valeur est plus incertaine.');
+    if (commune.tf >= 50) alerte('attention', `Taxe foncière élevée (taux de ${commune.tf.toFixed(1).replace('.', ',')} %)`, "Demandez le dernier avis d'imposition du vendeur.");
+    if (!loc && fin.primo && ['A bis', 'A', 'B1', 'B2', 'C'].includes(commune.zone)) alerte('bon', 'Prêt à taux zéro à vérifier', `Zone ${commune.zone}. Il peut être ouvert aux primo-accédants dans le neuf, et dans l'ancien avec travaux en zones B2 et C, sous conditions de revenus.`, ['https://www.anil.org/outils/outils-de-calcul/votre-pret-a-taux-zero/', "Simulateur officiel de l'ANIL"]);
+  }
+  if (loc && o.surface < 9) alerte('bloquant', 'Moins de 9 m²', "La surface est trop petite pour être louée comme logement décent, sauf volume d'au moins 20 m³.");
+  const manque = [o.type === 'app' && o.copro == null && 'charges de copropriété', o.taxeFonciere == null && 'taxe foncière', o.travaux == null && 'montant des travaux'].filter(Boolean);
+  if (manque.length) alerte('attention', `À demander au vendeur : ${manque.join(', ')}`, "En attendant, le calcul utilise l'hypothèse grisée dans chaque champ vide.");
+  const ordre = { bloquant: 0, attention: 1, bon: 2 };
+  r.alertes.sort((a, b) => ordre[a.niveau] - ordre[b.niveau]);
+  r.bloquants = r.alertes.filter((a) => a.niveau === 'bloquant').length;
+
+  // --- verdict sur le prix
+  if (!valeur) r.verdict = { cle: 'inconnu', titre: 'Pas assez de ventes pour juger ce prix', texte: "N'achetez pas sur la seule parole de l'agence : demandez deux avis de valeur écrits et l'avis d'un notaire." };
+  else {
+    const ecart = total - valeur.milieu; r.ecart = 100 * ecart / valeur.milieu;
+    const arr = e0(Math.round(Math.abs(ecart) / 500) * 500);
+    if (total > valeur.haut) r.verdict = { cle: 'cher', titre: `Trop cher d'environ ${arr}`, texte: 'Plus des trois quarts des ventes comparables se sont faites moins cher.' };
+    else if (r.ecart > 3) r.verdict = { cle: 'negocier', titre: 'Dans la fourchette, mais à négocier', texte: `Environ ${arr} au-dessus du milieu du marché.` };
+    else if (total < valeur.bas * 0.88) r.verdict = { cle: 'suspect', titre: 'Prix étonnamment bas : cherchez pourquoi', texte: `Environ ${arr} sous le marché. Travaux votés, servitude, locataire en place, sinistre ou succession : la raison doit être écrite avant votre offre.` };
+    else r.verdict = { cle: 'bon', titre: r.ecart < -3 ? `Bon prix, environ ${arr} sous le marché` : 'Prix conforme au marché', texte: r.ecart < -3 ? 'Vérifiez l’état et les charges, puis décidez vite.' : 'Reste à négocier sur les défauts constatés pendant la visite.' };
+    if (est.confiance === 'faible') r.verdict.reserve = "Indice fragile : trop peu de ventes proches ou trop dispersées. Ne décidez pas sur ce seul chiffre.";
+  }
+  return r;
+}
+export { REGIMES, capitalPour };

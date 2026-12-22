@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as F from '../site/js/finance.js';
+import { estimer, correcteur, distanceKm } from '../site/js/estimation.js';
+
+const R = JSON.parse(readFileSync(new URL('../site/regles.json', import.meta.url)));
+const proche = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} au lieu de ${b}`);
+
+test('mensualité : 200 000 € à 3,5 % sur 20 ans', () => proche(F.mensualite(200000, 3.5, 240), 1159.92, 0.01));
+test('mensualité à taux zéro', () => assert.equal(F.mensualite(12000, 0, 12), 1000));
+test('capacité : 1 400 €/mois à 4,05 % sur 25 ans donne 263 851 € (exemple publié par Selectra)', () => proche(F.capitalPour(1400, 4.05, 300), 263851, 5));
+test('capacité et mensualité sont inverses', () => proche(F.capitalPour(F.mensualite(250000, 3.9, 300), 3.9, 300), 250000, 0.01));
+test("l'échéancier solde le prêt et ses intérêts concordent", () => {
+  const e = F.echeancier(200000, 3.5, 240), p = F.pret({ capital: 200000, taux: 3.5, annees: 20 });
+  assert.equal(e.length, 20);
+  proche(e[19].reste, 0, 0.01);
+  proche(e.reduce((s, a) => s + a.interets, 0), p.interets, 0.01);
+});
+test('TAEG sans frais = taux nominal annualisé', () => proche(F.taeg(200000, 0, F.mensualite(200000, 3.6, 240), 240), 100 * (1.003 ** 12 - 1), 0.001));
+test('TAEG monte avec les frais', () => assert.ok(F.taeg(200000, 3000, 1159.92, 240) > F.taeg(200000, 0, 1159.92, 240)));
+test('droits de mutation : 6,3185 % au taux de 5 %, 5,80665 % pour un primo-accédant', () => {
+  proche(F.fraisAcquisition(300000, '69', {}, R).droits, 18955.5, 0.01);
+  proche(F.fraisAcquisition(300000, '69', { primo: true }, R).droits, 17419.95, 0.01);
+});
+test('émoluments : barème par tranches', () => {
+  const ht = 6500 * .0387 + 10500 * .01596 + 43000 * .01064 + 240000 * .00799;
+  proche(F.fraisAcquisition(300000, '69', {}, R).emoluments, ht * 1.2, 0.01);
+});
+test('TRI : 100 qui devient 121 en deux ans = 10 %', () => proche(F.tri([-100, 0, 121]), 10, 0.001));
+test('plus-value : exonérée d’impôt à 22 ans, totalement à 30 ans', () => {
+  const c = { achat: 100000, vente: 300000, frais: 8000 };
+  const base = 300000 - 100000 - 8000 - 15000;
+  proche(F.impotPlusValue({ ...c, annees: 22 }, R), base * .72 * .172, 0.5);
+  assert.equal(F.impotPlusValue({ ...c, annees: 30 }, R), 0);
+  proche(F.impotPlusValue({ ...c, annees: 3 }, R), 192000 * .362, 0.5);
+});
+
+const inv = { prix: 150000, fraisNotaire: 12000, travaux: 0, meubles: 5000, fraisBanque: 1500, apport: 20000, taux: 3.8, annees: 20, assurance: .3,
+  loyer: 800, primeMeuble: 0, vacance: 5, copro: 600, taxeFonciere: 900, assurancePno: 150, gestion: 0, entretien: 3, tmi: 30, horizon: 15, haussePrix: 1, hausseLoyer: 1 };
+test('micro-foncier : impôt recalculé à la main', () => {
+  const x = F.location(inv, 'microFoncier', R);
+  proche(x.ans[0].impot, 800 * 12 * .95 * .7 * .472, 0.01);
+  proche(x.ans[0].tresorerie, 9120 - (600 + 900 + 150 + 9120 * .03) - x.pret.total * 12 - x.ans[0].impot, 0.01);
+});
+test('meublé au réel : pas d’impôt les premières années', () => assert.equal(F.location(inv, 'reelBic', R).ans[0].impot, 0));
+test('micro-foncier refusé au-delà de 15 000 €', () => assert.equal(F.location({ ...inv, loyer: 1500 }, 'microFoncier', R).valide, false));
+test('un prix plus bas améliore toujours le gain', () => assert.ok(F.meilleurRegime({ ...inv, prix: 130000 }, R)[0].gain > F.meilleurRegime(inv, R)[0].gain));
+test('horizon plus long que le prêt', () => { const x = F.location({ ...inv, horizon: 25 }, 'microBic', R); assert.equal(x.ans.length, 25); assert.equal(x.ans[24].annuite, 0); });
+test('prix maximal par dichotomie', () => proche(F.prixMax((p) => p <= 123456, 1e6), 123456, 250));
+test('acheter ou louer : loyer nul, on ne bascule jamais ; loyer énorme, tout de suite', () => {
+  const b = { pret: { capital: 200000, taux: 3.5, annees: 20 }, apport: 40000, valeur: 220000, chargesProprio: 3000, hausseLoyer: 1, haussePrix: 0, placement: 3, fraisRevente: 5 };
+  assert.equal(F.acheterOuLouer({ ...b, loyer: 0 }).bascule, null);
+  assert.ok(F.acheterOuLouer({ ...b, loyer: 6000 }).bascule <= 2);
+});
+
+test('distance Paris-Lyon', () => proche(distanceKm(48.8566, 2.3522, 45.764, 4.8357), 392, 3));
+test('correction dans le temps', () => assert.equal(correcteur([['2024-T1', 100], ['2025-T4', 110]])('2024-02-10'), 1.1));
+test('estimation : retrouve un marché à deux quartiers et mesure son erreur', () => {
+  let g = 7; const alea = () => (g = g * 16807 % 2147483647) / 2147483647;
+  const ventes = [];
+  for (let k = 0; k < 600; k++) {
+    const cher = k % 2, s = 30 + Math.round(alea() * 70), pm2 = (cher ? 5000 : 3000) * (0.9 + 0.2 * alea());
+    ventes.push([`2025-0${1 + k % 9}-10`, Math.round(pm2 * s), s, Math.ceil(s / 22), 0, 45.7 + (cher ? 0.05 : 0) + alea() / 500, 4.8 + alea() / 500, 'Rue Test']);
+  }
+  const e = estimer(ventes, { type: 'app', surface: 60, pieces: 3, lat: 45.7505, lon: 4.801 }, []);
+  proche(e.mediane, 5000, 250);
+  assert.ok(e.erreur < 8 && e.confiance === 'bonne');
+  assert.ok(e.comparables.every((c) => c.pm2 > 4000));
+});
+test('estimation : refuse de conclure sur trop peu de ventes', () => assert.equal(estimer([['2025-01-01', 1e5, 50, 2, 0, 45, 4, 'x']], { type: 'app', surface: 50, lat: 45, lon: 4 }, []), null));
+
+import { analyser, financer, hypotheses } from '../site/js/analyse.js';
+import { classer } from '../site/js/classement.js';
+const meta = { genere: '2026-12-22T00:00:00Z', taux: [['2026-10', 3.49]], usure: { 10: { usure: 4.09 }, 20: { usure: 4.68 }, 99: { usure: 5.4 } } };
+const commune = { code: '69266', zone: 'A', la: 15, lp: 17, lg: 13.5, lm: 12, vac: 1.5, e1a: -4, na: 800, tf: 37 };
+const est = { bas: 3000, mediane: 3400, haut: 3800, confiance: 'bonne' }, ctx = { commune, regles: R, meta };
+const offre = { code: '69266', type: 'app', projet: 'habiter', surface: 60, pieces: 3, prix: 204000, dpe: 'D' };
+const niveaux = (a) => a.alertes.filter((x) => x.niveau === 'bloquant').map((x) => x.titre);
+
+test('verdict : les cinq cas', () => {
+  const v = (prix) => analyser({ ...offre, prix }, {}, est, ctx).verdict.cle;
+  assert.deepEqual([150000, 190000, 204000, 215000, 250000].map(v), ['suspect', 'bon', 'bon', 'negocier', 'cher']);
+  assert.equal(analyser(offre, {}, null, ctx).verdict.cle, 'inconnu');
+});
+test('les travaux comptent dans le prix', () => assert.equal(analyser({ ...offre, travaux: 40000 }, {}, est, ctx).verdict.cle, 'cher'));
+test('le plafond est la plus basse des limites et respecte 35 %', () => {
+  const fin = { revenus: 3000, apport: 20000 }, a = analyser(offre, fin, est, ctx), banque = a.limites.find((l) => l.nom === 'Banque');
+  assert.equal(a.limite.nom, 'Banque');
+  const H = hypotheses(offre, fin, commune, meta);
+  proche(financer(banque.prix, offre, H, R).pret.total, 1050, 3);
+  assert.ok(a.offre <= a.plafond && a.plafond <= 204000);
+});
+test('le prêt couvre exactement coût total moins apport', () => {
+  const F = financer(200000, offre, hypotheses(offre, { apport: 30000 }, commune, meta), R);
+  proche(F.pret.capital, F.coutTotal - 30000, 0.01);
+});
+test('achat comptant : pas de prêt, pas d’erreur', () => { const a = analyser(offre, { apport: 500000, revenus: 3000 }, est, ctx); assert.equal(a.financement.pret.total, 0); assert.equal(a.effort, 0); });
+test('points bloquants : DPE G et F en location, endettement, usure', () => {
+  const loc = { ...offre, projet: 'louer' };
+  assert.match(niveaux(analyser({ ...loc, dpe: 'G' }, {}, est, ctx))[0], /DPE G/);
+  assert.match(niveaux(analyser({ ...loc, dpe: 'F' }, {}, est, ctx))[0], /DPE F/);
+  assert.equal(niveaux(analyser({ ...offre, dpe: 'G' }, {}, est, ctx)).length, 0);
+  assert.match(niveaux(analyser(offre, { revenus: 1500 }, est, ctx))[0], /Endettement/);
+  assert.match(niveaux(analyser(offre, { taux: 6 }, est, ctx))[0], /usure/);
+});
+test('location : au prix de la limite de rentabilité, la trésorerie atteint le minimum demandé', () => {
+  const loc = { ...offre, projet: 'louer', tresorerieMin: -200 }, a = analyser(loc, {}, est, ctx), l = a.limites.find((x) => x.nom === 'Rentabilité');
+  const b = analyser({ ...loc, prix: l.prix }, { apport: a.H.apport }, est, ctx);
+  assert.ok(b.regimes.some((x) => x.tresorerieAn1 >= -201 && x.tresorerieMois >= -201));
+  assert.ok(l.prix > 0);
+});
+test('classement : respecte budget et population', () => {
+  const v = (code, pa, pop) => ({ code, dep: '01', pa, na: 100, pop, la: 12, vac: 2, e1a: 1, tf: 30 });
+  const l = classer([v('01001', 2000, 50000), v('01002', 6000, 50000), v('01003', 2000, 100)], { projet: 'louer', type: 'app', surface: 50, budget: 150000, popMin: 1000 });
+  assert.deepEqual(l.map((x) => x.c.code), ['01001']);
+});

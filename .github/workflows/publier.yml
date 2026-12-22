@@ -1,0 +1,93 @@
+name: Collecter et publier
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['secours/**', '**.md']
+  schedule:
+    - cron: '17 3 5 * *'   # le 5 de chaque mois
+  workflow_dispatch:
+    inputs:
+      collecte:
+        description: Forcer une nouvelle collecte des données
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publication
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: '22', package-manager-cache: false }
+      - name: Tests (aucune publication si un calcul est faux)
+        run: npm test
+      - name: Reprendre les données déjà collectées
+        if: github.event_name == 'push' || inputs.collecte == false && github.event_name == 'workflow_dispatch'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: donnees
+          key: donnees-${{ hashFiles('scripts/**') }}-${{ github.run_id }}
+          restore-keys: donnees-${{ hashFiles('scripts/**') }}-
+      - name: Collecter les sources publiques
+        id: collecte
+        run: |
+          if [ -f donnees/meta.json ]; then
+            echo "Données déjà en cache, collecte inutile."
+          else
+            python scripts/construire_donnees.py --sortie donnees --cache secours
+            echo "faite=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Garder les données pour les prochaines publications
+        if: steps.collecte.outputs.faite == 'oui'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: donnees
+          key: donnees-${{ hashFiles('scripts/**') }}-${{ github.run_id }}
+      - name: Assembler le site
+        run: mkdir dist && cp -r site/. dist/ && cp -r donnees dist/data && du -sh dist && find dist -type f | wc -l
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with: { path: dist }
+      - if: steps.collecte.outputs.faite == 'oui'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: secours, path: secours, retention-days: 3 }
+    outputs:
+      faite: ${{ steps.collecte.outputs.faite }}
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  # Copie de secours des sources secondaires. Ce commit mensuel évite aussi que GitHub
+  # désactive la planification après 60 jours sans activité sur le dépôt.
+  archiver:
+    needs: [construire, publier]
+    if: needs.construire.outputs.faite == 'oui'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: secours, path: secours }
+      - run: |
+          date -u +%F > secours/derniere-collecte.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add secours
+          git diff --cached --quiet || { git commit -m "Collecte du $(date -u +%F)"; git pull --rebase; git push; }
