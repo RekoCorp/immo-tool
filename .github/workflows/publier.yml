@@ -76,19 +76,10 @@ jobs:
     outputs:
       faite: ${{ steps.collecte.outputs.faite }}
 
-  publier:
-    needs: construire
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
-    steps:
-      - id: d
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
-
   # Copie de secours des sources secondaires. Ce commit régulier évite aussi que GitHub
   # désactive la planification après 60 jours sans activité sur le dépôt.
   archiver:
-    needs: [construire, publier]
+    needs: construire
     if: needs.construire.outputs.faite == 'oui'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -102,3 +93,32 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add secours
           git diff --cached --quiet || { git commit -m "Collecte du $(date -u +%F)"; git pull --rebase; git push; }
+
+  publier:
+    needs: [construire, archiver]
+    if: ${{ !cancelled() && needs.construire.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write, actions: read }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      # Si Pages est réglé sur « Deploy from a branch », GitHub publie aussi la racine du dépôt.
+      # On passe après lui, pour que l'outil ait toujours le dernier mot.
+      - name: Laisser finir la publication concurrente
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          sleep 20
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=20" --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed")] | length')
+            [ "$n" = 0 ] && break
+            sleep 10
+          done
+      - id: d
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Vérifier le site en ligne
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsSL "${URL}?t=$RANDOM" | grep -q 'js/app.js' && curl -fsSL "${URL}data/meta.json?t=$RANDOM" | grep -q '"dvfFin"'; then echo "Site conforme."; exit 0; fi
+            sleep 10
+          done
+          echo "::error::Le site en ligne n'est pas l'outil. Settings > Pages > Source doit être « GitHub Actions »."; exit 1
+        env: { URL: '${{ steps.d.outputs.page_url }}' }
