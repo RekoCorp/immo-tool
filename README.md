@@ -27,14 +27,17 @@ La première collecte télécharge cinq années de ventes, ce qui peut prendre p
 | Ventes réelles | DVF géolocalisé, data.gouv.fr | semestriel |
 | Indice des prix | Notaires-INSEE, API BDM | trimestriel |
 | Taux de crédit | BCE, secours DBnomics | mensuel |
-| Taux d'usure | Banque de France | trimestriel |
+| Taux d'usure | Banque de France | trimestriel, à la main |
 | Loyers | Carte des loyers, ANIL | annuel |
 | Logements vacants, zonage ABC, taxe foncière | data.gouv.fr, DGFiP | annuel |
 | Adresse, risques, DPE | IGN, Géorisques, ADEME | en direct, depuis le navigateur |
 
 ## Entretien
 
-Une seule chose n'est pas automatisable : les règles légales, dans `site/regles.json`
+Le taux d'usure se met à jour à la main chaque trimestre dans `secours/usure.json` : la Banque de France
+refuse les robots de GitHub. Périmé, il alerte sans bloquer.
+
+L'autre point manuel : les règles légales, dans `site/regles.json`
 (droits de mutation, impôts, calendrier DPE). Relisez-les en janvier et en juin et mettez à jour
 `verifieLe`. Au-delà de 200 jours, le site affiche un avertissement.
 

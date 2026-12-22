@@ -49,6 +49,8 @@ jobs:
             python scripts/construire_donnees.py --sortie donnees --cache secours
             echo "faite=oui" >> "$GITHUB_OUTPUT"
           fi
+      - name: Contrôler la vraisemblance des données
+        run: python scripts/controler.py donnees
       - name: Garder les données pour les prochaines publications
         if: steps.collecte.outputs.faite == 'oui'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

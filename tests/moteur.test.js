@@ -104,6 +104,12 @@ test('points bloquants : DPE G et F en location, endettement, usure', () => {
   assert.match(niveaux(analyser(offre, { revenus: 1500 }, est, ctx))[0], /Endettement/);
   assert.match(niveaux(analyser(offre, { taux: 6 }, est, ctx))[0], /usure/);
 });
+test("taux d'usure périmé : alerte sans bloquer", () => {
+  const vieux = { ...meta, genere: '2027-01-05T00:00:00Z', sources: [{ cle: 'usure', date: '2026-T4' }] };
+  const a = analyser(offre, { taux: 6 }, est, { ...ctx, meta: vieux });
+  assert.equal(niveaux(a).length, 0);
+  assert.ok(a.alertes.some((x) => /dernier taux d'usure connu/.test(x.titre)));
+});
 test('location : au prix de la limite de rentabilité, la trésorerie atteint le minimum demandé', () => {
   const loc = { ...offre, projet: 'louer', tresorerieMin: -200 }, a = analyser(loc, {}, est, ctx), l = a.limites.find((x) => x.nom === 'Rentabilité');
   const b = analyser({ ...loc, prix: l.prix }, { apport: a.H.apport }, est, ctx);

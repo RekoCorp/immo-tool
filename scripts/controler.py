@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Refuse la publication si les données collectées sont incohérentes.
+
+    python scripts/controler.py donnees
+"""
+import json
+import sys
+from pathlib import Path
+
+# Bornes très larges : elles repèrent une erreur de calcul, pas un mouvement de marché.
+REPERES = {"75056": (6000, 16000), "69123": (2800, 7500), "13055": (2000, 6000), "33063": (2800, 7500),
+           "31555": (2200, 6000), "87085": (900, 3000), "42218": (700, 2200), "49007": (1900, 5000)}
+COUVERTURE = {"la": 95, "lm": 95, "zone": 90, "tf": 90, "vac": 40}
+
+
+def controler(d: Path) -> list[str]:
+    c = json.loads((d / "communes.json").read_text("utf-8"))
+    v = [dict(zip(c["colonnes"], l)) for l in c["lignes"]]
+    par, pb = {x["code"]: x for x in v}, []
+    if len(v) < 34000:
+        pb.append(f"{len(v)} communes seulement")
+    for code, (bas, haut) in REPERES.items():
+        x = par.get(code)
+        if not x:
+            pb.append(f"commune {code} absente")
+            continue
+        print(f"  {x['nom']:<14} {x['pa']} €/m² ({x['na']} ventes, {x['e1a']} % sur 1 an), maison {x['pm']} €/m², loyer {x['la']}, "
+              f"vacance {x['vac']} %, taxe foncière {x['tf']} %, zone {x['zone']}")
+        if not x["pa"] or not bas <= x["pa"] <= haut:
+            pb.append(f"{x['nom']} : {x['pa']} €/m² hors de {bas}-{haut}")
+    for col, mini in COUVERTURE.items():
+        p = 100 * sum(x[col] is not None for x in v) / len(v)
+        print(f"  couverture {col:<5} {p:.0f} %")
+        # Une source entièrement absente est déjà signalée sur le site ; une source à moitié lue est une erreur.
+        if 0 < p < mini:
+            pb.append(f"{col} : {p:.0f} % des communes (minimum {mini})")
+    avec = sum(bool(x["pa"] or x["pm"]) for x in v)
+    print(f"  {avec} communes avec un prix médian")
+    for x in v:
+        if (x["pa"] or x["pm"]) and not (d / "ventes" / f"{x['code']}.json").exists() and x["code"] not in ("75056", "69123", "13055"):
+            pb.append(f"ventes manquantes pour {x['code']}")
+            break
+    m = json.loads((d / "meta.json").read_text("utf-8"))
+    for s in m["sources"]:
+        print(f"  {s['cle']:<10} {s['etat']:<7} {s['date']}")
+    return pb
+
+
+if __name__ == "__main__":
+    erreurs = controler(Path(sys.argv[1]))
+    for e in erreurs:
+        print(f"::error::{e}")
+    sys.exit(bool(erreurs))

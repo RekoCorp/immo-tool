@@ -11,6 +11,12 @@ export function tauxReference(meta) {
 }
 export const tauxUsure = (meta, annees) => meta.usure?.[annees < 10 ? '10' : annees < 20 ? '20' : '99'] ?? null;
 
+/** Le plafond change chaque trimestre : périmé, il alerte mais ne bloque plus. */
+export function usurePerimee(meta) {
+  const d = meta.sources?.find((x) => x.cle === 'usure')?.date, g = new Date(meta.genere);
+  return !!d && d !== `${g.getUTCFullYear()}-T${Math.floor(g.getUTCMonth() / 3) + 1}`;
+}
+
 /** Complète les champs laissés vides par des hypothèses affichées comme telles. */
 export function hypotheses(o, fin, commune, meta) {
   const loc = o.projet === 'louer', lm2 = loyerM2(commune, o.type, o.pieces), s = o.surface ?? 0;
@@ -70,7 +76,7 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
   if (r.effort > regles.credit.effortMax) alerte('bloquant', `Endettement de ${r.effort.toFixed(0)} %`, `Au-dessus de ${regles.credit.effortMax} %, la plupart des banques refusent. Augmentez l'apport, soldez un crédit ou baissez le prix.`);
   if (H.annees > regles.credit.dureeMax) alerte('bloquant', `Prêt sur ${H.annees} ans`, `La durée est limitée à ${regles.credit.dureeMax} ans (27 dans le neuf ou avec de gros travaux).`);
   const u = tauxUsure(meta, H.annees);
-  if (u && F.pret.capital > 0 && F.pret.taeg > u.usure) alerte('bloquant', `TAEG de ${F.pret.taeg.toFixed(2).replace('.', ',')} %, au-dessus du taux d'usure`, `La banque n'a pas le droit de prêter au-delà de ${String(u.usure).replace('.', ',')} %. Changez d'assurance ou négociez les frais.`);
+  if (u && F.pret.capital > 0 && F.pret.taeg > u.usure) alerte(usurePerimee(meta) ? 'attention' : 'bloquant', `TAEG de ${F.pret.taeg.toFixed(2).replace('.', ',')} %, au-dessus du ${usurePerimee(meta) ? 'dernier ' : ''}taux d'usure${usurePerimee(meta) ? ' connu' : ''}`, `${usurePerimee(meta) ? 'Ce plafond date du trimestre précédent : vérifiez le nouveau. ' : ''}La banque n'a pas le droit de prêter au-delà de ${String(u.usure).replace('.', ',')} %. Changez d'assurance ou négociez les frais.`);
   if (r.location && r.location.tresorerieMois < H.tresorerieMin) alerte('attention', `Il faut ajouter ${e0(-r.location.tresorerieMois)} par mois`, `En moyenne sur ${H.horizon} ans, le loyer ne couvre pas crédit, charges et impôts.`);
   if (r.acheterLouer) {
     const b = r.acheterLouer.bascule;
