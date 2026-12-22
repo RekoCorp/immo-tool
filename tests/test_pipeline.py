@@ -120,6 +120,16 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(next(x["etat"] for x in s if x["cle"] == "taux"), "ancien")
         self.assertTrue(d["taux"])
 
+    def test_usure_saisie_a_la_main_valable_son_trimestre(self):
+        import datetime as dt
+        j = dt.date.today()
+        def panne():
+            raise OSError("403")
+        for date, etat in ((f"{j.year}-T{(j.month - 1) // 3 + 1}", "ok"), ("2020-T1", "ancien")):
+            with tempfile.TemporaryDirectory() as t, mock.patch.dict(P.SECONDAIRES, {"usure": (panne, "Usure", "")}, clear=True):
+                Path(t, "usure.json").write_text(json.dumps({"date": date, "v": {"99": 1}, "recupere": "x"}))
+                self.assertEqual(P.charger_secondaires(Path(t))[1][0]["etat"], etat)
+
     def test_dvf_vide_arrete_tout(self):
         with mock.patch.dict(os.environ, {"IMMO_MIN_VENTES": "999999999"}), self.assertRaises(RuntimeError):
             P.charger_dvf(self.d / "dvf")

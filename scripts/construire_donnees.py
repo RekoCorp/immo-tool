@@ -495,9 +495,14 @@ def charger_secondaires(cache: Path) -> tuple[dict, list]:
             message = str(e)[:200]
             if f.exists():
                 d, etat = json.loads(f.read_text("utf-8")), "ancien"
+                # Le taux d'usure se saisit à la main : tant que son trimestre court, la valeur est la bonne.
+                j = dt.date.today()
+                if cle == "usure" and d["date"] == f"{j.year}-T{(j.month - 1) // 3 + 1}":
+                    etat = "ok"
             else:
                 d, etat = {"date": None, "v": {}, "recupere": None}, "absent"
-            print(f"::warning::{nom} : {message} ({etat})", flush=True)
+            if etat != "ok":
+                print(f"::warning::{nom} : {message} ({etat})", flush=True)
         donnees[cle] = d["v"]
         statut.append({"cle": cle, "nom": nom, "url": url, "date": d["date"], "recupere": d["recupere"], "etat": etat})
         print(f"  {cle:<10} {etat:<7} {d['date']}", flush=True)
