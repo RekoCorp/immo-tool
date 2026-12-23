@@ -1,14 +1,11 @@
-## On s’en approche : 62 sur 100
+## Vos villes
 
-Les conditions deviennent intéressantes. Préparez le dossier : apport, accord de principe, quartiers ciblés. Vous serez prêt avant les autres.
+| Ville | Bien | Avis | Prix constaté | Prix à viser |
+|---|---|---|---|---|
+| Dijon | Appartement pour y vivre | **Seulement une bonne affaire** | 2 712 €/m² | 2 235 €/m² |
+| Dijon | Maison pour y vivre | **Seulement une bonne affaire** | 3 226 €/m² | 2 523 €/m² |
+| Dijon | Appartement à mettre en location | **Pas maintenant** | 2 712 €/m² | 1 600 €/m² |
+| Lyon | Appartement pour y vivre | **Pas maintenant** | 4 470 €/m² | 2 894 €/m² |
+| Lyon | Maison pour y vivre | **Pas maintenant** | 5 174 €/m² | 3 078 €/m² |
+| Lyon | Appartement à mettre en location | **Pas maintenant** | 4 470 €/m² | 2 101 €/m² |
 
-Première mesure. Vous recevrez un message ici quand le niveau changera.
-
-| Indicateur | Valeur |
-|---|---|
-| Surface finançable par un ménage moyen | 103 m² |
-| Prix sur un an | -1,1 % |
-| Taux moyen des crédits | 3,38 % |
-| Taux sur six mois | +0,16 point |
-
-Le score décrit le marché national. Votre feu vert personnel s’affiche sur la page d’accueil du site, avec votre ville et votre budget.
