@@ -25,6 +25,11 @@ Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans vo
 4. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
 5. Dès le premier devis, comparez les banques dans la page Prêt.
 
+## L'installer sur son téléphone
+
+Ouvrez le site, puis « Installer l'application » en bas de page. L'outil prend sa place sur l'écran d'accueil et
+s'ouvre en plein écran, sur iPhone comme sur Android.
+
 ## Être prévenu
 
 L'avis d'achat de Dijon et de Lyon et le score national sont recalculés chaque nuit. Si l'un change de niveau, le ticket

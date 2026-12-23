@@ -23,7 +23,7 @@ a { color: var(--bleu); text-underline-offset: .2em; }
 .evitement { position: absolute; left: -999px; } .evitement:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem 1rem; z-index: 9; }
 main:focus { outline: none; }
 
-.tete { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .625rem max(1rem, calc(50vw - 34rem)); background: var(--fond); border-bottom: 1px solid var(--filet); }
+.tete { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: max(.625rem, env(safe-area-inset-top)) max(1rem, calc(50vw - 34rem)) .625rem; background: var(--fond); border-bottom: 1px solid var(--filet); }
 .marque { display: flex; align-items: center; gap: .5rem; color: inherit; text-decoration: none; font-weight: 750; font-stretch: 118%; }
 .marque svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2.4; } .marque .cur { fill: var(--jaune); stroke: none; }
 nav { display: flex; gap: .25rem; }
@@ -104,3 +104,5 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 @media (max-width: 30rem) { .avis li { grid-template-columns: 1fr; } .avis b { text-align: left; } }
 .ville > h2 a { color: inherit; } .coupe { border-top: 2px solid var(--encre); padding-top: 1.5rem; margin-top: 2rem; } .grand { font-size: 1.75rem; }
 .onglets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--filet); margin-bottom: 1.5rem; } .onglets a { padding: .75rem 0; color: var(--encre2); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; } .onglets a[aria-current] { color: var(--encre); border-color: var(--jaune); }
+
+.installer { display: grid; gap: .75rem; border: 1px solid var(--filet); background: var(--surface); padding: 1rem; } .installer .actions { align-items: center; }

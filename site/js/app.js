@@ -5,14 +5,15 @@ import { vueOffre } from './offre.js';
 import { vueGarage, vueLocation } from './autres-offres.js';
 import { vueVilles } from './villes.js';
 import { vuePret } from './pret.js';
+import { bandeau, vueInstaller } from './installer.js';
 import { vueParcours, vueSources } from './parcours.js';
 
-const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : vueOffre)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources };
+const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : vueOffre)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources, installer: vueInstaller };
 const main = document.getElementById('contenu');
 
 function aller(premier) {
   const [nom, arg] = location.hash.slice(1).split('/'), cle = Object.hasOwn(VUES, nom) ? nom : 'marche';
-  main.replaceChildren(...VUES[cle](arg).filter(Boolean));
+  main.replaceChildren(...[cle === 'marche' && bandeau(), ...VUES[cle](arg)].filter(Boolean));
   document.querySelectorAll('nav a').forEach((a) => a.getAttribute('href') === `#${cle}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (premier !== true) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
@@ -20,7 +21,7 @@ function aller(premier) {
 try {
   await demarrer();
   const ko = D.meta.sources.filter((x) => x.etat !== 'ok').length;
-  document.getElementById('fraicheur').append(`Données du ${periode(D.meta.genere)}, ventes connues jusqu'au ${periode(D.meta.dvfFin)}${ko ? `, ${ko} source${ko > 1 ? 's' : ''} à vérifier` : ''}. `, h('a', { href: '#donnees' }, 'Sources et limites'));
+  document.getElementById('fraicheur').append(`Données du ${periode(D.meta.genere)}, ventes connues jusqu'au ${periode(D.meta.dvfFin)}${ko ? `, ${ko} source${ko > 1 ? 's' : ''} à vérifier` : ''}. `, h('a', { href: '#donnees' }, 'Sources et limites'), '. ', h('a', { href: '#installer' }, 'Installer l’application'));
   addEventListener('hashchange', aller);
   document.querySelector('.evitement').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
   aller(true);
