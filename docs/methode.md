@@ -46,7 +46,22 @@ existe, l'adresse donne le quartier, puis le plafond légal selon les pièces, l
 construction, le plafond le plus élevé est retenu : un dépassement signalé est alors certain. Le dépôt de garantie et les
 honoraires sont comparés à leurs maximums légaux. Seul l'arrêté préfectoral fait foi.
 
+## Une bonne affaire : trois examens
+
+Un achat, même pour y habiter, n'est déclaré « bonne affaire » que s'il réussit les trois examens.
+
+| Examen | Réussi si |
+|---|---|
+| Bon prix | prix et travaux au moins 10 % sous les ventes comparables, décote réglable |
+| Bon taux | votre devis ne dépasse pas la moyenne des crédits signés |
+| Achat gagnant | pour habiter, mieux que louer sur votre durée ; pour louer, le loyer paie crédit, charges et impôts |
+
+Sans devis de prêt, le deuxième examen reste « à confirmer » : l'outil ne donne pas de feu vert complet.
+
 ## Le feu vert personnel
+
+Tenir dans le budget ne suffit pas : le **prix à viser** est la plus basse de trois limites, votre budget, l'achat gagnant
+et la décote exigée. Le feu ne passe au vert que si le prix courant est sous ce prix.
 
 Le prix du projet est le prix médian au m² de la ville multiplié par la surface. Le projet passe s'il
 satisfait deux juges :
@@ -82,8 +97,8 @@ c'est un indice, pas une prévision.
 1. Les ventes comparables proches sont ramenées au prix d'aujourd'hui avec l'indice local.
 2. Les ventes à moins de la moitié ou à plus du double de la médiane locale sont écartées.
 3. La méthode est rejouée sur les ventes voisines pour afficher son erreur habituelle.
-4. Le prix plafond est la plus basse de vos limites : marché, banque, maximum personnel, rentabilité.
-5. La première offre vise le bas du marché, sans descendre à plus de 8 % sous le plafond.
+4. Le prix plafond est la plus basse de vos limites : décote exigée, achat gagnant ou rentabilité, banque, maximum personnel.
+5. La première offre se place entre 4 et 8 % sous le plafond, pour garder une marge de négociation.
 
 ## Limites connues
 

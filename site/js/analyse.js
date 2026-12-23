@@ -55,6 +55,15 @@ export function comparerLocation(prix, valeur, H, F) {
   return acheterOuLouer({ pret: { capital: F.pret.capital, taux: H.taux, annees: H.annees, assurance: H.assurance }, apport: Math.min(H.apport, F.coutTotal), valeur, chargesProprio: copro + H.taxeFonciere + (prix + H.travaux) * 0.007, loyer: H.loyer, hausseLoyer: H.hausseLoyer, haussePrix: H.haussePrix, placement: 2.5, fraisRevente: 5 });
 }
 
+/** Exigence par défaut : acheter au moins 10 % sous le marché. C'est la marge qui paie les frais et protège à la revente. */
+export const DECOTE = 10;
+
+/** Un taux est bon s'il ne dépasse pas la moyenne signée. Sans devis, on ne peut pas le savoir. */
+export function jugerTaux(fin, meta) {
+  const ref = tauxReference(meta), d = fin.taux > 0 ? fin.taux - ref.taux : null;
+  return { ref: ref.taux, date: ref.date, ecart: d, etat: d == null ? 'inconnu' : d <= 0.005 ? 'ok' : d <= 0.2 ? 'presque' : 'non' };
+}
+
 /** Les quatre régimes fiscaux d'une location à ce prix, du plus rentable au moins rentable. */
 export function simulerLocation(prix, o, H, regles) {
   const f = financer(prix, o, H, regles);
@@ -64,7 +73,7 @@ export function simulerLocation(prix, o, H, regles) {
 export function analyser(o, fin, est, { commune, regles, meta }) {
   const H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer', F = financer(o.prix, o, H, regles);
   const valeur = est && { bas: est.bas * o.surface, milieu: est.mediane * o.surface, haut: est.haut * o.surface };
-  const total = o.prix + H.travaux, r = { H, financement: F, valeur, total, alertes: [], limites: [] };
+  const decote = fin.decote ?? DECOTE, total = o.prix + H.travaux, r = { H, financement: F, valeur, total, alertes: [], limites: [] };
   const alerte = (niveau, titre, texte, lien) => r.alertes.push({ niveau, titre, texte, lien });
   const e0 = (x) => `${Math.round(x).toLocaleString('fr-FR')} €`;
 
@@ -76,17 +85,19 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
     r.regimes = base(o.prix); r.location = r.regimes[0];
     r.limites.push({ nom: 'Rentabilité', aide: `trésorerie d'au moins ${e0(H.tresorerieMin)} par mois`, prix: prixMax((p) => base(p).some((x) => x.valide && x.tresorerieAn1 >= H.tresorerieMin && x.tresorerieMois >= H.tresorerieMin), 3e6) });
   } else if (!loc && H.loyer) {
-    r.acheterLouer = comparerLocation(o.prix, valeur ? Math.min(valeur.milieu, total) : total, H, F);
+    const vaut = (p) => valeur ? Math.min(valeur.milieu, p + H.travaux) : p + H.travaux, bat = (p) => comparerLocation(p, vaut(p), H, financer(p, o, H, regles));
+    r.acheterLouer = bat(o.prix);
+    r.limites.push({ nom: 'Achat gagnant', aide: `mieux que louer en ${H.horizon} ans`, prix: prixMax((p) => { const b = bat(p).bascule; return b != null && b <= H.horizon; }, 3e6) });
   }
-  if (valeur) r.limites.push({ nom: 'Marché', aide: H.travaux ? 'milieu du marché, travaux déduits' : 'milieu du marché', prix: Math.max(0, valeur.milieu - H.travaux) });
+  if (valeur) r.limites.push({ nom: 'Bon prix', aide: `${String(decote).replace('.', ',')} % sous le marché${H.travaux ? ', travaux déduits' : ''}`, prix: Math.max(0, valeur.milieu * (1 - decote / 100) - H.travaux) });
   if (revenusBanque) {
     const max = regles.credit.effortMax / 100 * revenusBanque - H.credits;
     r.limites.push({ nom: 'Banque', aide: `${regles.credit.effortMax} % d'endettement`, prix: max <= 0 ? 0 : prixMax((p) => financer(p, o, H, regles).pret.total <= max, 5e6) });
   }
   if (!loc && fin.mensMax > 0) r.limites.push({ nom: 'Votre maximum', aide: `${e0(fin.mensMax)} par mois`, prix: prixMax((p) => financer(p, o, H, regles).pret.total <= fin.mensMax, 5e6) });
   if (r.limites.length) { r.limite = r.limites.reduce((a, b) => b.prix < a.prix ? b : a); r.plafond = Math.floor(r.limite.prix / 500) * 500; }
-  // Bas de la fourchette, mais jamais plus de 8 % sous le plafond : trop basse, une offre n'est pas lue.
-  if (valeur) r.offre = Math.max(0, Math.floor(Math.min(Math.max(valeur.bas - H.travaux, r.plafond * 0.92), r.plafond, o.prix) / 500) * 500);
+  // Entre 4 et 8 % sous le plafond : assez pour négocier, pas assez bas pour ne pas être lue.
+  if (valeur) r.offre = Math.max(0, Math.floor(Math.min(Math.max(valeur.bas - H.travaux, r.plafond * 0.92), r.plafond * 0.96, o.prix) / 500) * 500);
 
   // --- points à traiter
   const g = regles.dpe.interdictions, annee = new Date(meta.genere).getFullYear();
@@ -131,5 +142,25 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
     else r.verdict = { cle: 'bon', titre: r.ecart < -3 ? `Bon prix, environ ${arr} sous le marché` : 'Prix conforme au marché', texte: r.ecart < -3 ? 'Vérifiez l’état et les charges, puis décidez vite.' : 'Reste à négocier sur les défauts constatés pendant la visite.' };
     if (est.confiance === 'faible') r.verdict.reserve = "Indice fragile : trop peu de ventes proches ou trop dispersées. Ne décidez pas sur ce seul chiffre.";
   }
+
+  // --- est-ce une bonne affaire ? Trois examens, tous obligatoires, même pour y habiter.
+  const n1 = (x, k = 1) => x.toFixed(k).replace('.', ','), t = jugerTaux(fin, meta), gagnant = r.limites.find((x) => x.nom === 'Achat gagnant' || x.nom === 'Rentabilité'), emprunte = F.pret.capital > 0;
+  r.examens = [
+    !valeur ? { cle: 'prix', nom: 'Bon prix', etat: 'inconnu', texte: 'Pas assez de ventes comparables pour le dire.' }
+      : { cle: 'prix', nom: 'Bon prix', etat: r.ecart <= -decote + 0.05 ? 'ok' : r.ecart <= 0 ? 'presque' : 'non', texte: `${Math.abs(r.ecart) < 0.5 ? 'Au prix du marché' : `${n1(Math.abs(r.ecart), 0)} % ${r.ecart < 0 ? 'sous le' : 'au-dessus du'} marché`}, pour ${n1(decote, 0)} % en dessous exigés.${est.erreur > 15 ? ` L'estimation peut se tromper de ${n1(est.erreur, 0)} % : confirmez-la en visitant.` : ''}` },
+    { cle: 'taux', nom: 'Bon taux', etat: emprunte ? t.etat : 'ok', texte: !emprunte ? 'Aucun crédit nécessaire.' : t.etat === 'inconnu' ? `Aucun devis saisi. Visez ${n1(t.ref, 2)} % ou moins, la moyenne signée.` : `${n1(fin.taux, 2)} % proposé, pour ${n1(t.ref, 2)} % en moyenne.` },
+    !gagnant ? { cle: 'gagnant', nom: 'Achat gagnant', etat: 'inconnu', texte: 'Pas de loyer de référence ici : saisissez-en un pour comparer.' }
+      : { cle: 'gagnant', nom: loc ? 'Le loyer paie tout' : 'Achat gagnant', etat: o.prix <= gagnant.prix ? 'ok' : o.prix * 0.9 <= gagnant.prix ? 'presque' : 'non', texte: loc ? `Le loyer couvre crédit, charges et impôts jusqu'à ${e0(Math.floor(gagnant.prix / 500) * 500)}.` : `Mieux que louer en ${H.horizon} ans jusqu'à ${e0(Math.floor(gagnant.prix / 500) * 500)}.` },
+  ];
+  const etats = r.examens.map((x) => x.etat), reussis = etats.filter((x) => x === 'ok').length, cher = r.plafond != null && o.prix > r.plafond, cibleP = r.plafond > 0 ? `Elle le devient à ${e0(r.plafond)} ou moins.` : 'Aucun prix réaliste ne la rend intéressante.';
+  r.affaire = r.verdict.cle === 'suspect' ? { rang: 2, feu: 'orange', court: 'À éclaircir', titre: r.verdict.titre, texte: r.verdict.texte }
+    : reussis === 3 && r.bloquants ? { rang: 2, feu: 'orange', court: 'À débloquer', titre: 'Bonne affaire, si vous levez les blocages', texte: 'Le prix, le taux et le calcul sont bons. Réglez les points bloquants avant toute signature.' }
+      : reussis === 3 && !cher ? { rang: 0, feu: 'vert', court: 'Bonne affaire', titre: "C'est une bonne affaire", texte: 'Bon prix, bon taux, achat gagnant. Visitez vite et vérifiez l’état.' }
+        : reussis === 3 ? { rang: 2, feu: 'orange', court: 'Hors budget', titre: 'Bonne affaire, mais hors de votre budget', texte: `Votre limite est de ${e0(r.plafond)}.` }
+          : etats[0] === 'ok' && etats[2] === 'ok' ? { rang: 1, feu: 'orange', court: 'Taux à obtenir', titre: 'Bonne affaire si vous obtenez un bon taux', texte: etats[1] === 'inconnu' ? 'Le prix est bon. Saisissez votre devis de prêt pour confirmer.' : 'Le prix est bon, pas le taux. Faites jouer deux autres banques.' }
+            : etats.includes('non') ? { rang: 4, feu: 'non', court: 'Pas une affaire', titre: "Ce n'est pas une bonne affaire à ce prix", texte: cibleP }
+              : etats[0] === 'inconnu' || etats[2] === 'inconnu' ? { rang: 3, feu: 'neutre', court: 'À confirmer', titre: 'Impossible de confirmer une bonne affaire', texte: 'Il manque une donnée ci-dessous. Sans certitude, ne vous engagez pas.' }
+                : { rang: 2, feu: 'orange', court: 'À négocier', titre: 'Presque une bonne affaire : négociez', texte: cibleP };
+  if (!loc && H.loyer) r.planB = { loyer: H.loyer, cout: F.pret.total + (H.copro * 0.4 + H.taxeFonciere) / 12 };
   return r;
 }

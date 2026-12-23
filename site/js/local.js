@@ -1,6 +1,6 @@
 // Le bon moment, ville par ville : à quel prix acheter devient-il intéressant ? Pur : testé sans navigateur.
 import { fraisAcquisition, prixMax } from './finance.js';
-import { comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation } from './analyse.js';
+import { DECOTE, comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation } from './analyse.js';
 
 export const SUIVIES = ['21231', '69123'];
 export const USAGES = [
@@ -60,6 +60,13 @@ export function occasion(commune, usage, fin, ctx, { loyerGar, horizon } = {}) {
   if (s == null) return null;
   const prix = pm2 * usage.surface, H = hypotheses({ ...usage, prix, projet: usage.but }, fin, commune, ctx.meta), baisse = 100 * (1 - s / prix);
   return { pm2, prix, seuil: s, seuilM2: s / usage.surface, baisse, avis: avisDe(baisse), loyer: H.loyer, mens: financer(prix, { ...usage, code: commune.code }, H, ctx.regles).pret.total, H };
+}
+
+/** Prix à viser pour un projet : la plus basse de trois limites, budget, achat gagnant, décote exigée. */
+export function viser(e, commune, projet, fin, ctx, horizon) {
+  const decote = fin.decote ?? DECOTE, s = seuil(commune, projet, fin, ctx, horizon);
+  const l = [e.cible != null && ['budget', e.prixMax], s != null && ['gagnant', s], ['decote', e.prix * (1 - decote / 100)]].filter(Boolean), min = l.reduce((a, b) => b[1] < a[1] ? b : a);
+  return { prix: min[1], raison: min[0], decote, seuil: s, baisse: 100 * (1 - min[1] / e.prix), avis: s == null ? null : avisDe(100 * (1 - s / e.prix)) };
 }
 
 /** Trimestre par trimestre : prix constaté et prix où acheter devenait intéressant, au taux et au loyer de l'époque. */

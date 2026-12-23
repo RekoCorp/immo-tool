@@ -21,7 +21,7 @@ Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans vo
 
 1. Sur la page Marché, choisissez vos villes. Dijon et Lyon sont suivies par défaut. Notez leurs prix à viser.
 2. Remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
-3. Feu vert : reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre.
+3. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre. Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
 4. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
 5. Dès le premier devis, comparez les banques dans la page Prêt.
 

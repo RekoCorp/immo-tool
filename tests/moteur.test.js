@@ -91,12 +91,11 @@ test('verdict : les cinq cas', () => {
 });
 test('première offre crédible : au plus 8 % sous le plafond', () => {
   const a = analyser(offre, {}, { ...est, bas: 2000 }, ctx);
-  assert.equal(a.offre, 187500);
+  assert.ok(a.offre >= a.plafond * 0.92 - 500 && a.offre <= a.plafond);
 });
 test('les travaux comptent dans le prix', () => assert.equal(analyser({ ...offre, travaux: 40000 }, {}, est, ctx).verdict.cle, 'cher'));
 test('le plafond est la plus basse des limites et respecte 35 %', () => {
   const fin = { revenus: 3000, apport: 20000 }, a = analyser(offre, fin, est, ctx), banque = a.limites.find((l) => l.nom === 'Banque');
-  assert.equal(a.limite.nom, 'Banque');
   const H = hypotheses(offre, fin, commune, meta);
   proche(financer(banque.prix, offre, H, R).pret.total, 1050, 3);
   assert.ok(a.offre <= a.plafond && a.plafond <= 204000);
@@ -220,7 +219,7 @@ test('veille : alerte au changement de niveau, pas au moindre frémissement', ()
   assert.equal(Ve.changement(41, av).cle, 'patience');
 });
 test('offre : le budget mensuel personnel devient une limite', () => {
-  const a = analyser(offre, { apport: 20000, mensMax: 700 }, est, ctx);
+  const a = analyser(offre, { apport: 20000, mensMax: 350 }, est, ctx);
   assert.equal(a.limite.nom, 'Votre maximum');
 });
 
@@ -268,4 +267,22 @@ test('location : plafond légal, dépôt, honoraires, préavis', () => {
   proche(B.plafondLegal(enc, { ...l, annee: null, meuble: true }).loyer, 816, 0.01);
   assert.equal(B.plafondLegal(null, l), null);
   assert.equal(B.analyserBail({ ...l, dpe: 'C', depot: null, honoraires: null, loyer: 640 }, { ...lyon, tendue: 0 }, null, {}, ctx2).preavis, 3);
+});
+
+test('bonne affaire : trois examens obligatoires, même pour habiter', () => {
+  const f = { taux: 3.3 }, a = (prix, fin = f, x = {}) => analyser({ ...offre, loyer: 1100, prix, ...x }, fin, est, ctx), etats = (r) => r.examens.map((x) => x.etat).join();
+  const bon = a(165000);
+  assert.equal(etats(bon), 'ok,ok,ok'); assert.equal(bon.affaire.court, 'Bonne affaire');
+  assert.equal(a(165000, {}).affaire.court, 'Taux à obtenir', 'sans devis, pas de feu vert');
+  assert.equal(a(165000, { taux: 4.2 }).examens[1].etat, 'non');
+  assert.equal(a(204000).examens[0].etat, 'presque'); assert.notEqual(a(204000).affaire.feu, 'vert');
+  assert.equal(a(230000).affaire.court, 'Pas une affaire');
+  assert.equal(a(165000, { ...f, mensMax: 300 }).affaire.court, 'Hors budget');
+  assert.equal(a(165000, f, { loyer: 500 }).examens[2].etat, 'non', 'un bon prix ne suffit pas si louer reste moins cher');
+  const r = a(204000); assert.ok(r.plafond <= 204000 * 0.9);
+});
+test('prix à viser : la plus basse des trois limites', () => {
+  const e = { prix: 156000, prixMax: 170000, cible: 900 }, p = { but: 'habiter', type: 'app', surface: 60 }, v = L.viser(e, dijon, p, {}, ctx2);
+  assert.ok(v.prix <= 156000 * 0.9 && v.prix <= v.seuil);
+  assert.equal(L.viser({ ...e, prixMax: 50000 }, dijon, p, {}, ctx2).raison, 'budget');
 });

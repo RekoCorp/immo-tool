@@ -2,7 +2,7 @@ import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, coche, sug
 import { D, VILLES, chercherAdresse, ventesAutour, risques, dpeAutour } from './donnees.js';
 import { estimer } from './estimation.js';
 import { REGIMES } from './finance.js';
-import { analyser, hypotheses, indiceLocal } from './analyse.js';
+import { DECOTE, analyser, hypotheses, indiceLocal } from './analyse.js';
 import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };
@@ -48,7 +48,7 @@ export function vueOffre() {
       h('details', { open: ouvert[2] }, h('summary', {}, loc ? 'Préciser la location' : 'Préciser mes hypothèses'), h('div', { class: 'champs' },
         champ(o, 'loyer', loc ? 'Loyer hors charges' : 'Loyer pour le même bien', { unite: '€/mois', hypothese: H.loyer }, change), loc && champ(o, 'vacance', 'Loyers perdus', { unite: '%', hypothese: H.vacance }, change), loc && champ(o, 'gestion', "Frais d'agence de gestion", { unite: '%', hypothese: 0 }, change),
         loc && liste(Object.assign(fin, { tmi: fin.tmi ?? '30' }), 'tmi', "Tranche d'impôt", TMI, change), loc && champ(o, 'tresorerieMin', 'Trésorerie minimale acceptée', { unite: '€/mois', hypothese: 0, aide: 'négatif si vous acceptez de compléter' }, change),
-        champ(o, 'horizon', 'Durée de détention', { unite: 'ans', hypothese: H.horizon }, change), champ(o, 'haussePrix', 'Évolution des prix', { unite: '%/an', hypothese: 1 }, change), champ(o, 'hausseLoyer', 'Évolution des loyers', { unite: '%/an', hypothese: 1 }, change))),
+        champ(fin, 'decote', 'Décote exigée', { unite: '%', hypothese: DECOTE, aide: 'sous le prix du marché' }, change), champ(o, 'horizon', 'Durée de détention', { unite: 'ans', hypothese: H.horizon }, change), champ(o, 'haussePrix', 'Évolution des prix', { unite: '%/an', hypothese: 1 }, change), champ(o, 'hausseLoyer', 'Évolution des loyers', { unite: '%/an', hypothese: 1 }, change))),
     );
   }
 
@@ -81,13 +81,16 @@ export function vueOffre() {
     else if (!est && VILLES.has(o.code)) a.verdict = { titre: "Précisez la rue ou l'arrondissement", texte: `${c.nom} est trop étendue pour un prix unique. Choisissez une adresse dans la liste.` };
     else if (!est && ['57', '67', '68', '976'].includes(dep)) a.verdict = { titre: 'Prix de vente non publiés ici', texte: "En Alsace, en Moselle et à Mayotte, l'État ne diffuse pas les ventes. Demandez des références à un notaire. Le financement ci-dessous reste valable." };
 
+    const sansPrix = panne || !est, tete = sansPrix ? { ...a.verdict, feu: 'neutre' } : a.affaire, ETATS = { ok: ['bon', 'Réussi'], presque: ['attention', 'Presque'], non: ['bloquant', 'Raté'], inconnu: ['neutre', 'À confirmer'] };
     resultat.replaceChildren(h('div', { class: 'resultats' },
-      h('section', { class: 'verdict' }, h('h2', { class: 'titre-verdict' }, a.verdict.titre), h('p', {}, a.verdict.texte),
+      h('section', { class: `verdict feu ${tete.feu}` }, h('h2', { class: 'titre-verdict' }, tete.titre), h('p', {}, tete.texte),
         a.bloquants > 0 && h('p', { class: 'erreur' }, `${a.bloquants} point${a.bloquants > 1 ? 's' : ''} bloquant${a.bloquants > 1 ? 's' : ''} : ne signez rien avant de ${a.bloquants > 1 ? 'les' : "l'"} avoir réglé${a.bloquants > 1 ? 's' : ''}.`),
         a.verdict.reserve && h('p', { class: 'erreur' }, a.verdict.reserve)),
+      h('section', {}, h('h2', {}, 'Les trois examens'), h('ul', { class: 'alertes' }, a.examens.map((x) => h('li', { class: ETATS[x.etat][0] }, h('b', {}, ETATS[x.etat][1]), h('div', {}, h('strong', {}, x.nom), h('span', {}, x.texte))))),
+        a.planB && h('p', { class: 'doux' }, `Si vous deviez partir : loué ${eur(a.planB.loyer)} par mois, pour ${eur(a.planB.cout)} de crédit, charges et taxe foncière. ${a.planB.loyer >= a.planB.cout ? 'Le bien se paierait seul.' : `Il manquerait ${eur(a.planB.cout - a.planB.loyer)} par mois.`}`)),
       est && reglette({ estimation: est, surface: o.surface, prix: o.prix, travaux: H.travaux, plafond: a.plafond }),
       montants([
-        a.plafond != null && ['Votre prix plafond', a.plafond > 0 ? eur(a.plafond) : 'Aucun prix ne passe', a.plafond > 0 ? `au-delà, renoncez. Limite : ${a.limite.nom.toLowerCase()}` : a.limite.nom === 'Banque' ? "l'endettement dépasse déjà la limite" : 'même à prix nul, vos critères ne sont pas remplis', 'phare'],
+        a.plafond != null && ['Votre prix plafond', a.plafond > 0 ? eur(a.plafond) : 'Aucun prix ne convient', a.plafond > 0 ? `au-delà, renoncez. Limite : ${a.limite.nom.toLowerCase()}` : a.limite.nom === 'Banque' ? "l'endettement dépasse déjà la limite" : 'même à prix nul, vos critères ne sont pas remplis', 'phare'],
         a.offre > 0 && ['Première offre', eur(a.offre), a.offre >= o.prix ? 'le prix demandé est déjà bas' : `${pct(100 * (1 - a.offre / o.prix), 0)} sous le prix demandé`],
         a.valeur && ['Valeur de marché', eur(Math.round(a.valeur.milieu / 500) * 500), `${eur(est.mediane)}/m², contre ${eur(o.prix / o.surface)}/m² demandés`],
       ]),
@@ -114,7 +117,7 @@ export function vueOffre() {
         table(['Date', 'Rue', '#Surface', '#Prix', '#€/m² actualisé'], est.comparables.map((x) => h('tr', {}, h('td', {}, periode(x.v[0].slice(0, 7))), h('td', { class: 'long' }, x.v[7] || '–'), h('td', { class: 'n' }, `${nb(x.v[2])} m²`), h('td', { class: 'n' }, eur(x.v[1])), h('td', { class: 'n' }, nb(x.pm2))))),
         h('p', { class: 'doux' }, "L'état, l'étage, la vue et l'extérieur ne figurent pas dans ces ventes. À vous de les juger sur place.")),
       autour(),
-      h('section', {}, h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { const l = memoire.lire('offres', []).filter((x) => x.cle !== cleBien); l.unshift({ cle: cleBien, o: { ...o }, prix: o.prix, plafond: a.plafond ?? null, verdict: a.verdict.titre, ecart: a.ecart ?? null, mens: p.total, treso: a.location?.tresorerieMois ?? null, date: aujourdhui() }); memoire.ecrire('offres', l.slice(0, 30)); comparer(); } }, 'Garder pour comparer'), c && h('a', { href: `#villes/${VILLES.has(c.code) ? c.code : o.code}` }, `Voir le marché à ${c.nom}`))), zoneCompare));
+      h('section', {}, h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { const l = memoire.lire('offres', []).filter((x) => x.cle !== cleBien); l.unshift({ cle: cleBien, o: { ...o }, prix: o.prix, plafond: a.plafond ?? null, verdict: a.verdict.titre, affaire: sansPrix ? 'À confirmer' : a.affaire.court, rang: sansPrix ? 3 : a.affaire.rang, ecart: a.ecart ?? null, mens: p.total, treso: a.location?.tresorerieMois ?? null, date: aujourdhui() }); memoire.ecrire('offres', l.slice(0, 30)); comparer(); } }, 'Garder pour comparer'), c && h('a', { href: `#villes/${VILLES.has(c.code) ? c.code : o.code}` }, `Voir le marché à ${c.nom}`))), zoneCompare));
   }
 
   let dernierLieu = '', zoneLieu = null;
@@ -138,7 +141,7 @@ export function vueOffre() {
   const zoneCompare = h('section');
   function comparer() {
     const l = memoire.lire('offres', []);
-    zoneCompare.replaceChildren(...(l.length ? [h('h2', {}, 'Mes offres'), table(['Bien', '#Prix', '#Plafond', '#Écart marché', '#Mensualité', ''], l.map((x) => h('tr', {}, h('td', { class: 'long' }, h('button', { class: 'lien', type: 'button', onclick: () => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x.o); sauver(); dessiner(); calculer(true); } }, x.o.adresse), h('br'), `${nb(x.o.surface)} m², ${x.o.projet === 'louer' ? 'à louer' : 'à habiter'}`), h('td', { class: 'n' }, eur(x.prix)), h('td', { class: 'n' }, eur(x.plafond)), h('td', { class: 'n' }, evo(x.ecart)), h('td', { class: 'n' }, eur(x.mens)), h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.adresse}`, onclick: () => { memoire.ecrire('offres', l.filter((y) => y !== x)); comparer(); } }, 'Retirer')))))] : []));
+    zoneCompare.replaceChildren(...(l.length ? [h('h2', {}, 'Mes offres'), table(['Bien', 'Avis', '#Prix', '#Plafond', '#Écart marché', '#Mensualité', ''], [...l].sort((x, y) => (x.rang ?? 9) - (y.rang ?? 9) || (x.ecart ?? 0) - (y.ecart ?? 0)).map((x) => h('tr', { class: x.rang === 0 ? 'retenu' : null }, h('td', { class: 'long' }, h('button', { class: 'lien', type: 'button', onclick: () => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x.o); sauver(); dessiner(); calculer(true); } }, x.o.adresse), h('br'), `${nb(x.o.surface)} m², ${x.o.projet === 'louer' ? 'à louer' : 'à habiter'}`), h('td', {}, x.affaire ?? 'À relancer'), h('td', { class: 'n' }, eur(x.prix)), h('td', { class: 'n' }, eur(x.plafond)), h('td', { class: 'n' }, evo(x.ecart)), h('td', { class: 'n' }, eur(x.mens)), h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.adresse}`, onclick: () => { memoire.ecrire('offres', l.filter((y) => y !== x)); comparer(); } }, 'Retirer')))))] : []));
   }
 
   forme.addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); calculer(true); });

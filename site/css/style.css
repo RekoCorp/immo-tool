@@ -106,3 +106,4 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .onglets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--filet); margin-bottom: 1.5rem; } .onglets a { padding: .75rem 0; color: var(--encre2); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; } .onglets a[aria-current] { color: var(--encre); border-color: var(--jaune); }
 
 .installer { display: grid; gap: .75rem; border: 1px solid var(--filet); background: var(--surface); padding: 1rem; } .installer .actions { align-items: center; }
+.feu.non { border-color: var(--mauvais); }
