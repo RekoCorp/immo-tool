@@ -11,7 +11,7 @@ Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans vo
 
 | Page | Questions auxquelles elle répond |
 |---|---|
-| Marché | Est-ce le bon moment dans mes villes ? À quel prix acheter devient-il gagnant ? Mon projet passe-t-il ? |
+| Marché | Le baromètre : taux moyen des crédits, prix estimé et avis pour Dijon et Lyon. Est-ce le bon moment dans mes villes ? À quel prix acheter devient-il gagnant ? Mon projet passe-t-il ? |
 | Offre | Trouver : où et à quelle fréquence se vend-on à mon prix ? Puis acheter un logement, acheter un garage, louer pour moi : est-ce le bon prix, et quels pièges ? |
 | Villes | Où acheter ? Comment évoluent les prix et les loyers ? |
 | Prêt | Mon taux est-il bon ? Quelle banque est la moins chère ? Que demander aux autres ? |

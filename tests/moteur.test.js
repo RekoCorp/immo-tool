@@ -287,6 +287,28 @@ test('prix à viser : la plus basse des trois limites', () => {
   assert.equal(L.viser({ ...e, prixMax: 50000 }, dijon, p, {}, ctx2).raison, 'budget');
 });
 
+// --- baromètre
+const A2 = await import('../site/js/analyse.js'), PJ = await import('../site/js/projet.js');
+const indiceTest = ['2024-T3', '2024-T4', '2025-T1', '2025-T2', '2025-T3', '2025-T4', '2026-T1', '2026-T2', '2026-T3'].map((q, i) => [q, 100 + i]);
+test('prix ramené à aujourd’hui par l’indice officiel', () => {
+  proche(A2.facteurActuel(indiceTest, '2026-06-30'), 108 / 105.5, 1e-9);             // 2025-T3 à 2026-T2, puis 2026-T3
+  proche(A2.facteurActuel(indiceTest, '2026-06-30', 4), 104 / 101.5, 1e-9);          // même mesure un an plus tôt
+  assert.equal(A2.facteurActuel(null, '2026-06-30'), 1); assert.equal(A2.facteurActuel(indiceTest, '2030-01-01'), 1);
+  const c = [{ code: '21231', nom: 'Dijon', pop: 1, pa: 2712, pm: null }];
+  PJ.completerVilles(c, { indices: { app: indiceTest }, dvfFin: '2026-06-30' }); assert.equal(c[0].pa, Math.round(2712 * 108 / 105.5)); assert.equal(c[0].pm, null);
+});
+test('baromètre : le curseur change de zone exactement avec l’avis', () => {
+  for (const [b, p] of [[60, 0], [50, 0], [25, 25], [10, 50], [0, 75], [-20, 100], [-40, 100]]) proche(L.position(b), p, 1e-9);
+  let avant = 101; for (let b = -30; b <= 60; b += 0.5) { const p = L.position(b); assert.ok(p <= avant); avant = p; }
+  const zone = { oui: 75, nego: 50, affaire: 25, non: 0 };
+  for (const b of [-5, 3, 12, 24, 30]) { const p = L.position(b), z = zone[L.avisDe(b)]; assert.ok(p >= z && p <= z + 25); }
+});
+test('baromètre : un an plus tôt, taux plus bas et prix égal rendaient l’achat plus facile', () => {
+  const m = { ...meta2, indices: { app: indiceTest.map(([q]) => [q, 100]) }, dvfFin: '2026-06-30' }, b = L.barometre({ ...dijon, e1a: 0 }, L.USAGES[0], {}, { regles: regles2, meta: m });
+  proche(b.avant.pm2, dijon.pa, 0.01); assert.ok(b.avant.taux < meta2.taux.at(-1)[1]); assert.ok(b.avant.baisse < b.baisse); assert.equal(b.sens, -1);
+  assert.equal(L.barometre({ ...dijon, e1a: null }, L.USAGES[0], {}, ctx2).avant, null); assert.equal(L.barometre({ ...dijon, pa: null }, L.USAGES[0], {}, ctx2), null);
+});
+
 // --- chasse aux bonnes affaires
 const C = await import('../site/js/chasse.js');
 test('part des ventes sous un prix', () => {

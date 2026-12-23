@@ -12,6 +12,18 @@ export function indiceLocal(meta, dep, type) {
   return meta.indicesLocaux?.[zone]?.[type] ?? meta.indices?.[type];
 }
 
+/**
+ * Passe du prix médian des 12 mois finissant à `finVentes` au prix du dernier trimestre publié par l'INSEE.
+ * `recul` décale tout le calcul de quelques trimestres : 4 donne la même mesure un an plus tôt.
+ */
+export function facteurActuel(indice, finVentes, recul = 0) {
+  if (!indice?.length || !finVentes) return 1;
+  const l = indice.map((x) => x[0]), i = l.indexOf(`${finVentes.slice(0, 4)}-T${Math.ceil(+finVentes.slice(5, 7) / 3)}`) - recul, fin = l.length - 1 - recul;
+  if (i < 3 || fin < i) return 1;
+  const f = indice[fin][1] / (indice.slice(i - 3, i + 1).reduce((t, x) => t + x[1], 0) / 4);
+  return f > 0.85 && f < 1.15 ? f : 1;
+}
+
 /** Taux retenu à défaut de devis : dernière moyenne publiée des crédits signés en France. */
 export function tauxReference(meta) {
   const t = meta.taux?.length ? meta.taux[meta.taux.length - 1] : null;

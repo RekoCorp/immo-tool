@@ -19,7 +19,7 @@ function vueClassement() {
     const l = plusCheres(D.communes, t20.type, +t20.pop);
     top.replaceChildren(h('h2', {}, 'Les 20 villes les plus chères de France'), h('div', { class: 'champs deux' }, choix(t20, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], montrerTop), liste(t20, 'pop', 'Taille', [['50000', 'Plus de 50 000 habitants'], ['10000', 'Plus de 10 000 habitants'], ['0', 'Toutes les communes']], montrerTop)),
       table(['#Rang', 'Ville', '#Prix/m²', '#Sur 1 an', '#Ventes'], l.map((x, i) => h('tr', {}, h('td', { class: 'n' }, i + 1), h('td', { class: 'long' }, h('a', { href: `#villes/${x.c.code}` }, x.c.nom), ` (${x.c.dep})`), h('td', { class: 'n' }, eur(x.pm2)), h('td', { class: 'n' }, evo(x.e1)), h('td', { class: 'n' }, nb(x.n))))),
-      h('p', { class: 'doux' }, `Prix médian des ventes signées sur les 12 mois finissant au ${periode(D.meta.dvfFin)}, au moins 30 ventes. Alsace et Moselle absentes : leurs ventes ne sont pas publiées.`));
+      h('p', { class: 'doux' }, `Prix médian des ventes signées sur les 12 mois finissant au ${periode(D.meta.dvfFin)}, au moins 30 ventes, ramené à aujourd'hui avec l'indice Notaires-INSEE. Alsace et Moselle absentes : leurs ventes ne sont pas publiées.`));
   };
   const montrer = () => {
     const l = classer(D.communes, { ...f, surface: f.surface || 45 }), loc = f.projet === 'louer';

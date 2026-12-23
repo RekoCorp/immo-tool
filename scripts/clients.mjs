@@ -33,7 +33,7 @@ export function jouer(client, communes, ctx) {
 
 if (process.argv[1]?.endsWith('clients.mjs')) {
   const dossier = process.argv[2], lire = (x) => JSON.parse(readFileSync(x, 'utf8')), t = lire(`${dossier}/communes.json`);
-  const communes = completerVilles(t.lignes.map((l) => Object.fromEntries(t.colonnes.map((k, i) => [k, l[i]])))), ctx = { meta: lire(`${dossier}/meta.json`), regles: lire(new URL('../site/regles.json', import.meta.url)) };
+  const meta = lire(`${dossier}/meta.json`), communes = completerVilles(t.lignes.map((l) => Object.fromEntries(t.colonnes.map((k, i) => [k, l[i]]))), meta), ctx = { meta, regles: lire(new URL('../site/regles.json', import.meta.url)) };
   const n = (x) => Math.round(x).toLocaleString('fr-FR');
   let faux = 0;
   for (const cl of CLIENTS) {

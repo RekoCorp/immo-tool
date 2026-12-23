@@ -31,7 +31,7 @@ export function avisVilles(communes, ctx, avant = {}) {
   return { etat, bouge };
 }
 const e0 = (x) => `${Math.round(x).toLocaleString('fr-FR')} €/m²`;
-export const messageVilles = (bouge) => !bouge.length ? '' : '## Vos villes\n\n| Ville | Bien | Avis | Prix constaté | Prix à viser |\n|---|---|---|---|---|\n'
+export const messageVilles = (bouge) => !bouge.length ? '' : '## Vos villes\n\n| Ville | Bien | Avis | Prix estimé aujourd’hui | Prix à viser |\n|---|---|---|---|---|\n'
   + bouge.map((b) => `| ${b.ville} | ${b.usage} | **${AVIS[b.avis].titre}**${b.avant ? ` (avant : ${AVIS[b.avant].titre.toLowerCase()})` : ''} | ${e0(b.pm2)} | ${e0(b.seuil)} |`).join('\n') + '\n\n';
 
 const CONSEILS = {
@@ -50,10 +50,10 @@ export function message(x, avant, n) {
 if (process.argv[1]?.endsWith('veille.mjs')) {
   const [, , donnees, secours] = process.argv, lire = (f) => JSON.parse(readFileSync(f, 'utf8')), meta = lire(`${donnees}/meta.json`), t = lire(`${donnees}/communes.json`);
   const x = scoreHistorique(meta, lire(`${donnees}/marche.json`)).at(-1), f = `${secours}/veille.json`, avant = existsSync(f) ? lire(f) : null, n = changement(x.score, avant);
-  const communes = completerVilles(t.lignes.map((l) => Object.fromEntries(t.colonnes.map((k, i) => [k, l[i]]))));
+  const communes = completerVilles(t.lignes.map((l) => Object.fromEntries(t.colonnes.map((k, i) => [k, l[i]]))), meta);
   const { etat, bouge } = avisVilles(communes, { meta, regles: lire(new URL('../site/regles.json', import.meta.url)) }, avant?.villes);
   console.log(`Score ${x.score} (${niveau(x.score).nom}), mois ${x.mois}. ${n ? 'Le niveau national change.' : 'Niveau national inchangé.'}`);
-  for (const [k, v] of Object.entries(etat)) console.log(`::notice title=Avis ${k}::${v.avis} ; constaté ${v.pm2} €/m² ; à viser ${v.seuil} €/m²`);
+  for (const [k, v] of Object.entries(etat)) console.log(`::notice title=Avis ${k}::${v.avis} ; prix ${v.pm2} €/m² ; à viser ${v.seuil} €/m²`);
   // L'état n'est réécrit que s'il change de niveau : pas de commit pour un frémissement.
   if (n || bouge.length) {
     writeFileSync(`${secours}/veille-message.md`, messageVilles(bouge) + (n ? message(x, avant, n) : ''));

@@ -13,7 +13,7 @@ export async function demarrer() {
   if (!meta || !c) throw new Error('données absentes');
   D.meta = meta; D.regles = regles; D.reperes = reperes;
   D.communes = c.lignes.map((l) => { const o = {}; c.colonnes.forEach((k, i) => { o[k] = l[i]; }); o.cle = simplifier(o.nom); return o; });
-  completerVilles(D.communes);
+  completerVilles(D.communes, meta);
   D.parCode = new Map(D.communes.map((x) => [x.code, x]));
 }
 export const marche = () => json('data/marche.json');

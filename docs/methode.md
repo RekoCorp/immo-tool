@@ -39,6 +39,27 @@ Pour chaque ville suivie, l'outil calcule un **prix à viser** et le compare au 
 La courbe refait ce calcul à chaque trimestre, avec le taux de l'époque et le loyer actuel ramené au passé par l'indice officiel.
 Changer une hypothèse déplace le prix à viser : c'est un repère pour décider, pas une valeur exacte.
 
+### Le baromètre
+
+En haut de la première page : le taux moyen des crédits immobiliers signés en France (BCE et Banque de France, hors
+renégociations et hors assurance), puis un cadran par ville suivie.
+
+- **Prix estimé aujourd'hui** : le prix médian des 12 derniers mois de ventes, ramené au dernier trimestre publié avec
+  l'indice Notaires-INSEE le plus local. Lyon a son propre indice d'appartements ; Dijon suit celui de la province.
+  Tous les prix médians du site sont ramenés de la même façon.
+- **Position du curseur** : l'écart entre ce prix et le prix à viser. Chaque avis du tableau ci-dessus occupe un quart du cadran.
+- **Repère vide** : la même mesure un an plus tôt, avec les prix, le taux et les loyers d'alors. Sous 2 points
+  d'écart, l'outil parle de « peu de changement ».
+
+| Ce qui bouge | Rythme de publication |
+|---|---|
+| Taux des États de la zone euro | chaque jour ouvré |
+| Taux moyen des crédits | chaque mois |
+| Indice des prix | chaque trimestre |
+| Ventes réelles | deux fois par an |
+
+L'outil relit tout chaque nuit. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+
 ### Le déclencheur
 
 L'outil cherche le taux de crédit qui rendrait le prix courant gagnant. Si ce taux est trop loin, il cherche le couple

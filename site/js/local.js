@@ -1,6 +1,6 @@
 // Le bon moment, ville par ville : à quel prix acheter devient-il intéressant ? Pur : testé sans navigateur.
 import { fraisAcquisition, prixMax } from './finance.js';
-import { DECOTE, comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation, tauxReference } from './analyse.js';
+import { facteurActuel, indiceLocal, DECOTE, comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation, tauxReference } from './analyse.js';
 
 export const SUIVIES = ['21231', '69123'];
 export const USAGES = [
@@ -75,6 +75,30 @@ export function occasion(commune, usage, fin, ctx, { loyerGar, horizon } = {}) {
   if (s == null) return null;
   const prix = pm2 * usage.surface, H = hypotheses({ ...usage, prix, projet: usage.but }, fin, commune, ctx.meta), baisse = 100 * (1 - s / prix);
   return { pm2, prix, seuil: s, seuilM2: s / usage.surface, baisse, avis: avisDe(baisse), loyer: H.loyer, mens: financer(prix, { ...usage, code: commune.code }, H, ctx.regles).pret.total, H };
+}
+
+/**
+ * Baromètre d'une ville : où en est l'achat aujourd'hui, et où il en était un an plus tôt avec la même méthode.
+ * `position` va de 0 à 100. Chaque avis occupe un quart : 25 % d'écart à 25, 10 % à 50, aucun écart à 75.
+ */
+export const position = (baisse) => {
+  const p = [[50, 0], [25, 25], [10, 50], [0, 75], [-20, 100]];
+  if (baisse >= 50) return 0; if (baisse <= -20) return 100;
+  const i = p.findIndex(([b]) => baisse >= b), [a, x] = p[i - 1], [b, y] = p[i];
+  return x + (y - x) * (a - baisse) / (a - b);
+};
+export function barometre(commune, usage, fin, ctx, horizon = HORIZON) {
+  const o = occasion(commune, usage, fin, ctx, { horizon });
+  if (!o) return null;
+  const { meta } = ctx, e1 = commune[usage.type === 'app' ? 'e1a' : 'e1m'], taux = meta.taux?.at(-13)?.[1], irl = meta.irl, r = { ...o, position: position(o.baisse), avant: null };
+  if (e1 == null || taux == null) return r;
+  const indice = indiceLocal(meta, departement(commune.code), usage.type), pm2 = o.pm2 / facteurActuel(indice, meta.dvfFin) / (1 + e1 / 100) * facteurActuel(indice, meta.dvfFin, 4);
+  const loyer = o.loyer * (irl?.length > 4 ? irl.at(-5)[1] / irl.at(-1)[1] : 1), s = seuil(commune, { ...usage, loyer }, { ...fin, taux }, ctx, horizon);
+  if (s == null) return r;
+  const baisse = 100 * (1 - s / (pm2 * usage.surface));
+  r.avant = { pm2, taux, seuilM2: s / usage.surface, baisse, position: position(baisse) };
+  r.sens = o.baisse <= baisse - 2 ? 1 : o.baisse >= baisse + 2 ? -1 : 0;
+  return r;
 }
 
 /** Prix à viser pour un projet : la plus basse de trois limites, budget, achat gagnant, décote exigée. */

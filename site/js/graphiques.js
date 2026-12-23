@@ -128,3 +128,34 @@ export function jauge(score, n) {
   rendre.set(boite, f); observateur.observe(boite);
   return boite;
 }
+
+/** Baromètre d'une ville : quatre zones, le curseur du jour et un repère creux pour il y a un an. */
+export function barometreVille(b, titre) {
+  const boite = h('div', { class: 'graphe' });
+  const f = (L) => {
+    const y = 30, m = 9, X = (v) => m + (L - 2 * m) * v / 100, zones = [['Attendre', 'r1'], ['Bonne affaire', 'r2'], ['Négocier', 'r3'], ['Acheter', 'r4']], actif = Math.min(3, Math.floor(b.position / 25)), x = X(b.position);
+    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} 72`, height: 72, role: 'img', 'aria-label': titre },
+      zones.map(([t, c], i) => [s('rect', { x: X(i * 25), width: X(25) - X(0) - (i < 3 ? 2 : 0), y: y - 20, height: 20, fill: `var(--${c})` }), s('text', { x: X(i * 25 + 12.5), y: y + 36, 'text-anchor': 'middle', class: i === actif ? 'fort' : null }, t)]),
+      s('line', { x1: X(0), x2: X(100), y1: y, y2: y, stroke: 'var(--encre)', 'stroke-width': 2 }),
+      b.avant && Math.abs(X(b.avant.position) - x) > 4 && s('path', { d: `M${X(b.avant.position)} ${y + 3}l7 12h-14z`, fill: 'var(--surface)', stroke: 'var(--encre2)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+      s('line', { x1: x, x2: x, y1: y - 26, y2: y + 6, stroke: 'var(--jaune)', 'stroke-width': 3 }), s('path', { d: `M${x} ${y + 3}l9 15h-18z`, fill: 'var(--jaune)', stroke: 'var(--encre)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' })));
+  };
+  rendre.set(boite, f); observateur.observe(boite);
+  return boite;
+}
+
+/** Petite courbe sans axe, pour voir une tendance d'un coup d'œil. */
+export function tendance(points, titre, format) {
+  const boite = h('div', { class: 'graphe' }), v = points.map((p) => p[1]), a = Math.min(...v), b = Math.max(...v);
+  const f = (L) => {
+    const H = 80, X = (i) => 6 + (L - 12) * i / (points.length - 1), Y = (x) => 18 + 34 * (1 - (x - a) / (b - a || 1)), n = points.length - 1, bas = v.lastIndexOf(a);
+    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} ${H}`, height: H, role: 'img', 'aria-label': titre },
+      s('path', { d: points.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--bleu)', 'stroke-width': 2, 'stroke-linejoin': 'round' }),
+      s('circle', { cx: X(n), cy: Y(v[n]), r: 4.5, fill: 'var(--jaune)', stroke: 'var(--encre)', 'stroke-width': 1.5 }),
+      s('text', { x: 0, y: H - 4 }, periode(points[0][0])), s('text', { x: L, y: H - 4, 'text-anchor': 'end' }, periode(points[n][0])),
+      s('text', { x: 0, y: 10 }, format(v[0])),
+      bas > n * 0.2 && bas < n * 0.85 && s('text', { x: X(bas), y: Y(a) + 14, 'text-anchor': 'middle' }, `plus bas ${format(a)}`)));
+  };
+  rendre.set(boite, f); observateur.observe(boite);
+  return boite;
+}

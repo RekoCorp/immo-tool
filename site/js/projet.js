@@ -1,17 +1,19 @@
 // Votre projet face au marché : passe-t-il, et sinon qu'est-ce qui le fait passer ? Pur : testé sans navigateur.
 import { prixMax } from './finance.js';
-import { financer, hypotheses, simulerLocation } from './analyse.js';
+import { departement, facteurActuel, financer, hypotheses, indiceLocal, simulerLocation } from './analyse.js';
 import { distanceKm } from './estimation.js';
 
 export const VILLES = new Set(['75056', '69123', '13055']);   // découpées en arrondissements
 
 /** Paris, Lyon et Marseille : les loyers sont publiés par arrondissement, on en tire la moyenne pondérée par la population. */
-export function completerVilles(communes) {
+export function completerVilles(communes, meta) {
   for (const [ville, debut] of [['75056', '751'], ['69123', '6938'], ['13055', '132']]) {
     const c = communes.find((x) => x.code === ville), arr = communes.filter((x) => x.code.startsWith(debut) && x.pop > 0);
     if (!c || !arr.length) continue;
     for (const k of ['la', 'lp', 'lg', 'lm']) { const l = arr.filter((x) => x[k] > 0), p = l.reduce((t, x) => t + x.pop, 0); if (c[k] == null && p) c[k] = l.reduce((t, x) => t + x[k] * x.pop, 0) / p; }
   }
+  // Les ventes sont publiées avec des mois de retard : l'indice officiel ramène chaque prix médian à aujourd'hui.
+  if (meta) for (const c of communes) for (const [k, type] of [['pa', 'app'], ['pm', 'mai']]) if (c[k]) c[k] = Math.round(c[k] * facteurActuel(indiceLocal(meta, departement(c.code), type), meta.dvfFin));
   return communes;
 }
 
