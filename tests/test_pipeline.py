@@ -150,6 +150,17 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(next(x["etat"] for x in s if x["cle"] == "taux"), etat)
         self.assertTrue(d["taux"])
 
+    def test_panne_sans_journal_se_fie_a_la_date_de_la_copie(self):
+        import datetime as dt
+        def panne():
+            raise OSError("délai dépassé")
+        for vu, etat in ((dt.date.today().isoformat(), "recent"), ("2020-01-01", "ancien")):
+            with tempfile.TemporaryDirectory() as t, mock.patch.dict(P.SECONDAIRES, {"ventes": (panne, "Ventes", "")}, clear=True):
+                Path(t, "ventes.json").write_text(json.dumps({"date": "2026-10", "v": [1], "recupere": vu}))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    s = P.charger_secondaires(Path(t))[1]
+                self.assertEqual(s[0]["etat"], etat)
+
     def test_usure_saisie_a_la_main_valable_son_trimestre(self):
         import datetime as dt
         j = dt.date.today()
@@ -157,7 +168,7 @@ class Pipeline(unittest.TestCase):
             raise OSError("403")
         for date, etat in ((f"{j.year}-T{(j.month - 1) // 3 + 1}", "ok"), ("2020-T1", "ancien")):
             with tempfile.TemporaryDirectory() as t, mock.patch.dict(P.SECONDAIRES, {"usure": (panne, "Usure", "")}, clear=True):
-                Path(t, "usure.json").write_text(json.dumps({"date": date, "v": {"99": 1}, "recupere": "x"}))
+                Path(t, "usure.json").write_text(json.dumps({"date": date, "v": {"99": 1}, "recupere": "2020-01-01"}))
                 with contextlib.redirect_stdout(io.StringIO()):
                     s = P.charger_secondaires(Path(t))[1]
                 self.assertEqual(s[0]["etat"], etat)

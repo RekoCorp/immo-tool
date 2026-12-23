@@ -617,7 +617,7 @@ def charger_secondaires(cache: Path) -> tuple[dict, list]:
                 j = dt.date.today()
                 if cle == "usure" and d["date"] == f"{j.year}-T{(j.month - 1) // 3 + 1}":
                     etat = "ok"
-                elif cle in reussites and (j - dt.date.fromisoformat(reussites[cle])).days <= 10:
+                elif (j - dt.date.fromisoformat(reussites.get(cle) or d["recupere"])).days <= 10:
                     etat = "recent"                 # panne passagère : la copie a moins de dix jours
             else:
                 d, etat = {"date": None, "v": {}, "recupere": None}, "absent"
