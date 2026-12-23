@@ -97,6 +97,6 @@ export const table = (entetes, lignes) => h('div', { class: 'table', tabindex: 0
   h('tbody', {}, lignes)));
 export const montants = (l) => h('dl', { class: 'montants' }, l.filter(Boolean).map(([t, v, d, c]) => h('div', { class: c }, h('dt', {}, t), h('dd', {}, v, d && h('small', {}, d)))));
 /** Sous-pages d'un même écran. */
-const ONGLETS = { offre: [['', 'Acheter un logement'], ['garage', 'Acheter un garage'], ['louer', 'Louer pour moi']], parcours: [['', 'Acheter'], ['louer', 'Louer pour moi']] };
+const ONGLETS = { offre: [['', 'Trouver'], ['acheter', 'Acheter un logement'], ['garage', 'Acheter un garage'], ['louer', 'Louer pour moi']], parcours: [['', 'Acheter'], ['louer', 'Louer pour moi']] };
 export const onglets = (page, actif) => h('div', { class: 'onglets', role: 'navigation', 'aria-label': 'Que voulez-vous faire ?' }, ONGLETS[page].map(([k, t]) => h('a', { href: `#${page}${k ? `/${k}` : ''}`, 'aria-current': k === actif ? 'page' : null }, t)));
 export const externe = (url, texte) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texte);

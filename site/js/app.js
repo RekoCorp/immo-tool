@@ -5,10 +5,11 @@ import { vueOffre } from './offre.js';
 import { vueGarage, vueLocation } from './autres-offres.js';
 import { vueVilles } from './villes.js';
 import { vuePret } from './pret.js';
+import { vueTrouver } from './trouver.js';
 import { bandeau, vueInstaller } from './installer.js';
 import { vueParcours, vueSources } from './parcours.js';
 
-const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : vueOffre)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources, installer: vueInstaller };
+const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : arg === 'acheter' ? vueOffre : vueTrouver)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources, installer: vueInstaller };
 const main = document.getElementById('contenu');
 
 function aller(premier) {
@@ -20,7 +21,7 @@ function aller(premier) {
 
 try {
   await demarrer();
-  const ko = D.meta.sources.filter((x) => x.etat !== 'ok').length;
+  const ko = D.meta.sources.filter((x) => !['ok', 'recent'].includes(x.etat)).length;
   document.getElementById('fraicheur').append(`Données du ${periode(D.meta.genere)}, ventes connues jusqu'au ${periode(D.meta.dvfFin)}${ko ? `, ${ko} source${ko > 1 ? 's' : ''} à vérifier` : ''}. `, h('a', { href: '#donnees' }, 'Sources et limites'), '. ', h('a', { href: '#installer' }, 'Installer l’application'));
   addEventListener('hashchange', aller);
   document.querySelector('.evitement').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });

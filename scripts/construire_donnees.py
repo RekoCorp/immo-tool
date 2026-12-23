@@ -18,6 +18,7 @@ import hashlib
 import io
 import itertools
 import json
+import math
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 JEU_DVF = "demandes-de-valeurs-foncieres-geolocalisees"
@@ -250,6 +251,39 @@ def resume(vs: list, fin: str) -> dict:
     evol = lambda x, y, n: round(100 * (med(x) / med(y) - 1), 1) if min(len(x), len(y)) >= n else None  # noqa: E731
     return {"pm2": round(med(r)) if len(r) >= MIN_AN else None, "n": len(r), "np": len(p),
             "e1": evol(r, p, 20), "e5": evol(r, o, 20) if d0 < d1 else None}
+
+
+def quantiles(l: list, pas: int) -> list:
+    """Répartition des prix : une valeur tous les `pas` pour cent, sans les extrêmes."""
+    return [round(x) for x in statistics.quantiles(l, n=100 // pas, method="inclusive")]
+
+
+TAILLES = ((0, 30), (30, 50), (50, 80), (80, 120), (120, 10_000))
+
+
+def chasse(vs: list, fin: str) -> dict | None:
+    """À quels prix se vend-on vraiment depuis deux ans, par taille et par secteur ?"""
+    d = moins_mois(fin, 24)
+    vs = [v for v in vs if v[0] > d]
+    if len(vs) < 40:
+        return None
+    pm2 = lambda l: [v[1] / v[2] for v in l]  # noqa: E731
+    tailles = []
+    for a, b in TAILLES:
+        l = [v for v in vs if a <= v[2] < b]
+        if len(l) >= 20:
+            tailles.append([a, b if b < 10_000 else None, len(l), quantiles(pm2(l), 10)])
+    mailles = defaultdict(list)
+    for v in vs:
+        if v[5]:
+            mailles[(round(v[5] / .0045), round(v[6] / .0045 * math.cos(math.radians(v[5]))))].append(v)
+    secteurs = []
+    for l in sorted(mailles.values(), key=len, reverse=True)[:40]:
+        if len(l) < 20:
+            break
+        rues = Counter(v[7] for v in l if v[7]).most_common(2)
+        secteurs.append([", ".join(r for r, _ in rues), round(statistics.fmean(v[5] for v in l), 4), round(statistics.fmean(v[6] for v in l), 4), len(l), quantiles(pm2(l), 10)])
+    return {"n": len(vs), "q": quantiles(pm2(vs), 5), "tailles": tailles, "secteurs": secteurs}
 
 
 # ---------------------------------------------------------------- sources secondaires
@@ -560,6 +594,8 @@ SECONDAIRES = {
 def charger_secondaires(cache: Path) -> tuple[dict, list]:
     cache.mkdir(parents=True, exist_ok=True)
     donnees, statut = {}, []
+    journal = cache / "reussites.json"               # dernier jour où chaque source a répondu
+    reussites = json.loads(journal.read_text("utf-8")) if journal.exists() else {}
     aujourdhui = dt.date.today().isoformat()
     for cle, (fn, nom, url) in SECONDAIRES.items():
         f = cache / f"{cle}.json"
@@ -568,7 +604,7 @@ def charger_secondaires(cache: Path) -> tuple[dict, list]:
             d = fn()
             if not d["v"]:
                 raise RuntimeError("réponse vide")
-            d["recupere"] = aujourdhui
+            d["recupere"] = reussites[cle] = aujourdhui
             # Réécrite seulement si le contenu change : l'historique Git reste léger.
             avant = json.loads(f.read_text("utf-8")) if f.exists() else {}
             if json.loads(json.dumps(d["v"])) != avant.get("v") or d["date"] != avant.get("date"):
@@ -581,13 +617,16 @@ def charger_secondaires(cache: Path) -> tuple[dict, list]:
                 j = dt.date.today()
                 if cle == "usure" and d["date"] == f"{j.year}-T{(j.month - 1) // 3 + 1}":
                     etat = "ok"
+                elif cle in reussites and (j - dt.date.fromisoformat(reussites[cle])).days <= 10:
+                    etat = "recent"                 # panne passagère : la copie a moins de dix jours
             else:
                 d, etat = {"date": None, "v": {}, "recupere": None}, "absent"
-            if etat != "ok":
+            if etat not in ("ok", "recent"):
                 print(f"::warning::{nom} : {message} ({etat})", flush=True)
         donnees[cle] = d["v"]
         statut.append({"cle": cle, "nom": nom, "url": url, "date": d["date"], "recupere": d["recupere"], "etat": etat})
         print(f"  {cle:<10} {etat:<7} {d['date']}", flush=True)
+    journal.write_text(json.dumps(reussites, sort_keys=True), "utf-8")
     return donnees, statut
 
 
@@ -709,7 +748,7 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
                        rg["pm2"], rg["n"], rg["np"], rg["e1"], rg["e5"], int(code in tendues or parent in tendues or (ville and any(arrondissement_vers_ville(x) == code for x in tendues))),
                        int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"])))])
         if any(vs.values()):
-            ecrire(sortie / "communes" / f"{code}.json", {t: series(vs[t]) for t in TYPES})
+            ecrire(sortie / "communes" / f"{code}.json", {t: {**series(vs[t]), **({"chasse": x} if t != "gar" and (x := chasse(vs[t], fin)) else {})} for t in TYPES})
             if not ville:
                 ecrire(sortie / "ventes" / f"{code}.json", {t: vs[t][-MAX_VENTES:] for t in TYPES})
     for dep, vs in par_dep.items():

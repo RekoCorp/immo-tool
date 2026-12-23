@@ -1,7 +1,7 @@
 import { h, eur, nb, pct, evo, periode, memoire, champ, choix, coche, liste, suggestions, table, montants, externe } from './ui.js';
 import { D, chercherCommune, marche, serieCommune } from './donnees.js';
 import { jugerTaux } from './analyse.js';
-import { AVIS, GARAGE, SUIVIES, USAGES, evolution, occasion, viser, tendanceCredit, tendanceTaux } from './local.js';
+import { AVIS, GARAGE, SUIVIES, USAGES, declencheur, evolution, occasion, viser, tendanceCredit, tendanceTaux } from './local.js';
 import { fin, preparerOffre, TMI } from './offre.js';
 import { evaluer, histoire, ouCaPasse } from './projet.js';
 import { indicateurs, surfaceFinancable, prixSurRevenu, baisseEquivalente, scoreHistorique, epreuve, niveau } from './moment.js';
@@ -30,15 +30,17 @@ function villesSuivies() {
     const horizon = +S.horizon, l = S.villes.map((code) => D.parCode.get(code)).filter(Boolean).map((c) => ({ c, r: USAGES.map((u) => ({ u, o: occasion(c, u, APPORT(), ctx, { loyerGar: S.garages[c.code], horizon }) })) }));
     const bons = l.flatMap(({ c, r }) => r.filter((x) => ['oui', 'nego'].includes(x.o?.avis)).map((x) => `${x.u.nom.toLowerCase()} à ${c.nom}`)), affaires = l.flatMap(({ c, r }) => r.filter((x) => x.o?.avis === 'affaire').map((x) => `${x.u.nom.toLowerCase()} à ${c.nom}`));
     const synthese = bons.length ? { t: 'Oui, sur certains biens', x: `Le bon prix est atteint ou négociable : ${bons.join(', ')}.`, f: 'vert' } : affaires.length ? { t: 'Seulement une bonne affaire', x: `Au prix courant, louer reste plus malin. Sous le prix à viser, l'achat devient gagnant pour : ${affaires.join(', ')}.`, f: 'orange' } : l.length ? { t: 'Pas maintenant', x: 'Au prix courant, louer coûte nettement moins cher. Gardez vos prix à viser : ils disent quand agir.', f: 'neutre' } : { t: 'Ajoutez une ville', x: 'Choisissez les villes à surveiller.', f: 'neutre' };
-    boite.replaceChildren(
+    boite.replaceChildren(...[
       h('section', { class: `verdict feu ${synthese.f}` }, h('h2', { class: 'titre-verdict' }, synthese.t), h('p', {}, synthese.x)),
       h('div', { class: 'grille2' }, l.map(({ c, r }) => ville(c, r))),
-      reglages(), graphique(l.map((x) => x.c)));
+      l.length > 0 && h('p', {}, h('a', { class: 'suite', href: '#offre' }, 'Trouver une bonne affaire')),
+      reglages(), graphique(l.map((x) => x.c))].filter(Boolean));
   };
+  const declic = (c, u, o) => { const d = declencheur(c, u, o.prix, APPORT(), ctx, +S.horizon); return d.seul != null && d.actuel - d.seul <= 2.5 ? `Déclencheur : un crédit à ${taux2(d.seul)}, sans baisse de prix.` : d.avec ? `Déclencheur : des prix ${d.avec[0]} % plus bas et un crédit à ${taux2(d.avec[1])}.` : 'Aucun déclencheur proche.'; };
   const ville = (c, r) => {
     const v = r[0].o, g = r[3].o;
     return h('section', { class: 'bloc ville' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)),
-      h('ul', { class: 'avis' }, r.filter((x) => x.o && x.u.type !== 'gar').map(({ u, o }) => h('li', { class: COULEUR[o.avis] }, h('strong', {}, u.nom), h('b', {}, AVIS[o.avis].titre), h('span', {}, `${eur(o.pm2)}/m² constaté. `, o.baisse > 0 ? h('em', {}, `À viser : ${eur(Math.floor(o.seuilM2 / 10) * 10)}/m² ou moins`) : h('em', {}, 'Déjà sous le prix à viser'), o.baisse > 0 && ` (${pct(-o.baisse, 0).replace('-', '−')})`))),
+      h('ul', { class: 'avis' }, r.filter((x) => x.o && x.u.type !== 'gar').map(({ u, o }) => h('li', { class: COULEUR[o.avis] }, h('strong', {}, u.nom), h('b', {}, AVIS[o.avis].titre), h('span', {}, `${eur(o.pm2)}/m² constaté. `, o.baisse > 0 ? h('em', {}, `À viser : ${eur(Math.floor(o.seuilM2 / 10) * 10)}/m² ou moins`) : h('em', {}, 'Déjà sous le prix à viser'), o.baisse > 0 && ` (${pct(-o.baisse, 0).replace('-', '−')}). `, o.baisse > 0 && declic(c, u, o)))),
         g && h('li', { class: COULEUR[g.avis] ?? 'neutre' }, h('strong', {}, 'Garage ou parking'), h('b', {}, g.avis ? AVIS[g.avis].titre : 'Dépend du loyer'), h('span', {}, `${eur(g.pm2)} en médiane. `, g.avis ? h('em', {}, `À viser : ${eur(Math.floor(g.seuil / 100) * 100)} ou moins`) : h('em', {}, `Il doit se louer ${eur(g.loyerCible)} par mois pour rapporter ${GARAGE.cible} % net`)))),
       v && h('p', { class: 'doux' }, `Pour ${USAGES[0].surface} m² : louer coûte environ ${eur(v.loyer / 0.9)} par mois, charges comprises. Acheter coûte ${eur(v.mens)} de crédit, plus ${eur((v.H.copro + v.H.taxeFonciere) / 12)} de charges et taxe foncière.`),
       h('p', { class: 'doux' }, `Appartements : ${evo(c.e1a)} sur un an, ${nb(c.na)} ventes${c.npa ? ` contre ${nb(c.npa)}` : ''}. Maisons : ${evo(c.e1m)}.`),
@@ -131,7 +133,7 @@ function leviers(e, v) {
     [`Alertes d'annonces : jusqu'à ${eur(arrondi(Math.min(e.prixMax, v.prix * 1.1)))}`, 'Un peu au-dessus de votre prix : les vendeurs négocient. Ciblez les annonces en ligne depuis plus de deux mois.'],
     [`Taux : ${taux2(jugerTaux(fin, D.meta).ref)} ou moins`, 'La moyenne signée. Au-dessus, faites jouer la concurrence dans la page Prêt.'],
     [`Marge sur le taux : jusqu'à ${taux2(e.resiste)}`, e.resiste - e.H.taux < 0.3 ? 'Votre feu vert est fragile : une petite hausse le ferme. Faites-vous confirmer un taux par écrit.' : `Le projet passe encore si le taux monte de ${pts(e.resiste - e.H.taux).replace('+', '')}.`],
-  ].filter(Boolean).map(([a, b]) => h('li', {}, h('strong', {}, a), h('span', {}, b)))), h('p', {}, h('a', { href: '#offre', class: 'suite', onclick: () => preparerOffre(P) }, 'Analyser une annonce avec ce projet')));
+  ].filter(Boolean).map(([a, b]) => h('li', {}, h('strong', {}, a), h('span', {}, b)))), h('p', {}, h('a', { href: '#offre/acheter', class: 'suite', onclick: () => preparerOffre(P) }, 'Analyser une annonce avec ce projet')));
   if (e.prixMax > 0) l.push([`Acheter à ${eur(Math.floor(e.prixMax / 500) * 500)}`, `soit ${pct(e.baisse, 0)} sous le prix médian. ${e.baisse <= 8 ? 'Une bonne négociation y suffit.' : e.baisse <= 20 ? 'Cherchez un bien à rafraîchir ou en vente depuis longtemps, travaux déduits.' : 'Trop loin pour une négociation : combinez avec un autre levier.'}`]);
   if (e.surfaceMax >= 9 && e.surfaceMax < e.o.surface) l.push([`Viser ${nb(e.surfaceMax)} m²`, `au lieu de ${nb(e.o.surface)} m², au même endroit.`]);
   if (e.autreType) l.push(['Choisir un appartement', `Même surface, même ville : ${eur(e.autreType.cout)} par mois, et votre projet passe.`]);

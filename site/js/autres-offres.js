@@ -3,6 +3,7 @@ import { D, chercherAdresse, encadrement, ventesAutour } from './donnees.js';
 import { DPE, TMI, fin } from './offre.js';
 import { departement } from './analyse.js';
 import { estimer } from './estimation.js';
+import { collerAnnonce } from './trouver.js';
 import { analyserBail } from './bail.js';
 import { GARAGE, analyserGarage, loyerGarage } from './local.js';
 
@@ -16,7 +17,7 @@ function ecran({ actif, titre, intro, cle, o, forme, manque, calculer, comparer 
   let lance = false, t, tour = 0;
   const sauver = () => { memoire.ecrire(cle, o); memoire.ecrire('fin', fin); };
   const change = () => { sauver(); if (lance) { clearTimeout(t); t = setTimeout(() => aller(false), 350); } };
-  const dessiner = () => { const ouvert = f.querySelector('details')?.open; f.replaceChildren(...forme(change, () => { change(); dessiner(); }).flat().filter(Boolean), h('button', { class: 'principal', type: 'submit' }, "Analyser l'offre"), erreur); const d = f.querySelector('details'); if (d && ouvert) d.open = true; };
+  const dessiner = () => { const ouvert = f.querySelector('details:not(.coller)')?.open; f.replaceChildren(...forme(change, () => { change(); dessiner(); }).flat().filter(Boolean), h('button', { class: 'principal', type: 'submit' }, "Analyser l'offre"), erreur); const d = f.querySelector('details:not(.coller)'); if (d && ouvert) d.open = true; };
   const reprendre = (x) => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x); sauver(); dessiner(); aller(true); };
   const garder = (ligne) => { memoire.ecrire(`${cle}s`, [{ ...ligne, o: { ...o }, date: aujourdhui() }, ...memoire.lire(`${cle}s`, []).filter((x) => x.o.adresse !== o.adresse || x.o.surface !== o.surface)].slice(0, 30)); voir(); };
   const voir = () => { const l = memoire.lire(`${cle}s`, []); zone.replaceChildren(...(l.length ? comparer(l, reprendre, (x) => { memoire.ecrire(`${cle}s`, l.filter((y) => y !== x)); voir(); }) : [])); };
@@ -41,11 +42,11 @@ const retrait = (x, retirer) => h('td', {}, h('button', { class: 'lien', type: '
 
 // ------------------------------------------------------------------ louer pour soi
 export function vueLocation() {
-  const l = { type: 'app', bail: 'vide', ...memoire.lire('location', {}) };
+  const l = { type: 'app', bail: 'vide', ...memoire.lire('location', {}) }, message = h('p', { class: 'doux', role: 'status' });
   return ecran({
     actif: 'louer', cle: 'location', o: l, titre: 'Ce loyer est-il juste ?',
     intro: "Saisissez une annonce de location. L'outil la compare au loyer habituel de la ville, au plafond légal du quartier s'il existe, et repère les frais abusifs.",
-    forme: (change, redessiner) => [adresse(l, change, '12 rue Monge, Dijon'),
+    forme: (change, redessiner) => [collerAnnonce(l, true, (m) => { message.textContent = m; redessiner(); }), message, adresse(l, change, '12 rue Monge, Dijon'),
       choix(l, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], change), choix(l, 'bail', 'Bail', [['vide', 'Vide'], ['meuble', 'Meublé']], redessiner),
       h('div', { class: 'champs' }, champ(l, 'surface', 'Surface', { unite: 'm²' }, change), champ(l, 'pieces', 'Pièces', {}, change), champ(l, 'loyer', 'Loyer hors charges', { unite: '€/mois' }, change), champ(l, 'charges', 'Charges', { unite: '€/mois' }, change)),
       h('details', {}, h('summary', {}, 'Préciser'), h('div', { class: 'champs' }, champ(l, 'annee', 'Année de construction', { aide: 'pour le plafond légal' }, change), liste(l, 'dpe', 'DPE', DPE, change),

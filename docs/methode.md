@@ -39,6 +39,21 @@ Pour chaque ville suivie, l'outil calcule un **prix à viser** et le compare au 
 La courbe refait ce calcul à chaque trimestre, avec le taux de l'époque et le loyer actuel ramené au passé par l'indice officiel.
 Changer une hypothèse déplace le prix à viser : c'est un repère pour décider, pas une valeur exacte.
 
+### Le déclencheur
+
+L'outil cherche le taux de crédit qui rendrait le prix courant gagnant. Si ce taux est trop loin, il cherche le couple
+baisse de prix et taux le plus proche. Ce n'est pas une prévision : c'est l'événement à attendre.
+
+## Trouver une bonne affaire
+
+Les ventes réelles des deux dernières années donnent la part conclue à votre prix à viser ou moins, par zone d'environ
+500 mètres et par taille. Une zone affichée compte au moins 20 ventes. Un prix bas peut venir de l'état du bien ou du
+secteur : seule l'analyse d'une annonce compare au voisinage immédiat.
+
+Aucun site d'annonces n'offre d'accès libre et gratuit à ses données. L'outil ouvre donc leurs recherches déjà réglées,
+sans copier leurs annonces. Le texte que vous collez est lu dans votre navigateur ; seule l'adresse part au service
+public d'adresses.
+
 ## Une location pour se loger
 
 Le loyer charges comprises est comparé au loyer d'annonce de la ville, majoré de 10 % pour un meublé. Là où un arrêté

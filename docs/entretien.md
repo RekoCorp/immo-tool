@@ -32,7 +32,7 @@ Le site prévient quand les règles ont plus de 200 jours. Un taux d'usure péri
 | Symptôme | Ce qui se passe | Quoi faire |
 |---|---|---|
 | DVF ne répond pas | rien n'est publié, l'ancienne version reste en ligne | relancer le workflow plus tard |
-| Une autre source échoue | sa copie dans `secours/` est utilisée, le site le signale | rien, sauf si cela dure |
+| Une autre source échoue | sa copie dans `secours/` est utilisée, le site le signale après dix jours | rien, sauf si cela dure |
 | Un client témoin échoue | la publication s'arrête | lire l'annotation dans l'exécution, corriger |
 | Le site affiche « Mise à jour en cours » sans fin | Pages est réglé sur « Deploy from a branch » | choisir « GitHub Actions » dans Settings → Pages |
 

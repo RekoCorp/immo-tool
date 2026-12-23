@@ -63,6 +63,14 @@ class Garages(unittest.TestCase):
         self.assertEqual(self.v(L(**g, lot1_numero="1", nombre_lots="3")), [])
 
 
+class Chasse(unittest.TestCase):
+    def test_repartition_par_secteur_et_taille(self):
+        vs = [(f"2026-0{1 + i % 6}-10", (1000 + 10 * i) * 60, 60, 3, 0, 47.32, 5.04, "Rue A") for i in range(101)]
+        c = P.chasse(vs, "2026-06-30")
+        self.assertEqual((c["n"], c["q"][9], c["tailles"][0][:3], c["secteurs"][0][0]), (101, 1500, [50, 80, 101], "Rue A"))
+        self.assertIsNone(P.chasse(vs[:30], "2026-06-30"))
+
+
 class Pipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -133,9 +141,13 @@ class Pipeline(unittest.TestCase):
         def panne():
             raise RuntimeError("panne")
         with mock.patch.dict(P.SECONDAIRES, {"taux": (panne, "Taux", "")}):
-            with contextlib.redirect_stdout(io.StringIO()):   # sinon GitHub affiche la fausse panne
-                d, s = P.charger_secondaires(self.d / "cache")
-        self.assertEqual(next(x["etat"] for x in s if x["cle"] == "taux"), "ancien")
+            for dernier, etat in ((None, "recent"), ("2020-01-01", "ancien")):   # au-delà de dix jours, on prévient
+                if dernier:
+                    f = self.d / "cache" / "reussites.json"
+                    f.write_text(json.dumps({**json.loads(f.read_text()), "taux": dernier}))
+                with contextlib.redirect_stdout(io.StringIO()):   # sinon GitHub affiche la fausse panne
+                    d, s = P.charger_secondaires(self.d / "cache")
+                self.assertEqual(next(x["etat"] for x in s if x["cle"] == "taux"), etat)
         self.assertTrue(d["taux"])
 
     def test_usure_saisie_a_la_main_valable_son_trimestre(self):

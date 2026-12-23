@@ -12,7 +12,7 @@ Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans vo
 | Page | Questions auxquelles elle répond |
 |---|---|
 | Marché | Est-ce le bon moment dans mes villes ? À quel prix acheter devient-il gagnant ? Mon projet passe-t-il ? |
-| Offre | Acheter un logement, acheter un garage, louer pour moi : est-ce le bon prix, et quels pièges ? |
+| Offre | Trouver : où et à quelle fréquence se vend-on à mon prix ? Puis acheter un logement, acheter un garage, louer pour moi : est-ce le bon prix, et quels pièges ? |
 | Villes | Où acheter ? Comment évoluent les prix et les loyers ? |
 | Prêt | Mon taux est-il bon ? Quelle banque est la moins chère ? Que demander aux autres ? |
 | Parcours | Acheter ou louer : que vérifier, dans quel ordre, avec quelles échéances ? |
@@ -21,9 +21,10 @@ Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans vo
 
 1. Sur la page Marché, choisissez vos villes. Dijon et Lyon sont suivies par défaut. Notez leurs prix à viser.
 2. Remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
-3. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre. Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
-4. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
-5. Dès le premier devis, comparez les banques dans la page Prêt.
+3. Dans Offre, « Trouver » ouvre les recherches déjà réglées sur votre prix. Copiez le texte d'une annonce et collez-le : l'analyse se remplit seule.
+4. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre. Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
+5. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
+6. Dès le premier devis, comparez les banques dans la page Prêt.
 
 ## L'installer sur son téléphone
 

@@ -107,3 +107,6 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 
 .installer { display: grid; gap: .75rem; border: 1px solid var(--filet); background: var(--surface); padding: 1rem; } .installer .actions { align-items: center; }
 .feu.non { border-color: var(--mauvais); }
+
+textarea { width: 100%; font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--encre2); border-radius: 3px; padding: .625rem; resize: vertical; } .coller button { margin-top: .5rem; } .bloc-petit { display: block; color: var(--encre2); font-size: .8125rem; }
+.actions a[target] { font-weight: 600; }

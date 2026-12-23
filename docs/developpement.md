@@ -24,9 +24,11 @@ Il faut Node 22 et Python 3.13, comme dans le workflow.
 | `site/js/analyse.js` | verdict sur une annonce, plafond, points à vérifier |
 | `site/js/local.js` | prix à viser, avis par ville, garages |
 | `site/js/bail.js` | analyse d'une location, plafond légal |
+| `site/js/chasse.js` | fréquence des ventes à un prix, lecture d'une annonce collée, liens de recherche |
 | `site/js/projet.js` | feu vert personnel, leviers, villes voisines |
 | `site/js/moment.js` | score national et signaux du marché |
 | `site/js/classement.js` | classement des villes |
+| `site/js/trouver.js` | sous-page Trouver et boîte « Coller une annonce » |
 | `site/js/autres-offres.js` | sous-pages Garage et Louer pour moi |
 | `site/js/marche.js`, `offre.js`, `villes.js`, `pret.js`, `parcours.js` | une page chacun |
 | `site/js/installer.js`, `site/sw.js`, `site/manifeste.webmanifest` | application installable, copie hors connexion |
@@ -34,7 +36,7 @@ Il faut Node 22 et Python 3.13, comme dans le workflow.
 | `secours/` | dernière copie valable de chaque source, écrite par le workflow |
 | `index.html` à la racine | page d'attente si Pages publie la branche au lieu du workflow |
 
-Les huit premiers fichiers de `site/js` cités ici calculent sans toucher à la page : ce sont eux que les tests couvrent.
+Les neuf premiers fichiers de `site/js` cités ici calculent sans toucher à la page : ce sont eux que les tests couvrent.
 
 ## Règles du projet
 

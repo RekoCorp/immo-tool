@@ -286,3 +286,28 @@ test('prix à viser : la plus basse des trois limites', () => {
   assert.ok(v.prix <= 156000 * 0.9 && v.prix <= v.seuil);
   assert.equal(L.viser({ ...e, prixMax: 50000 }, dijon, p, {}, ctx2).raison, 'budget');
 });
+
+// --- chasse aux bonnes affaires
+const C = await import('../site/js/chasse.js');
+test('part des ventes sous un prix', () => {
+  const q = Array.from({ length: 19 }, (_, i) => 1000 + i * 100);      // 5 %, 10 %... 95 %
+  proche(C.partSous(q, 1900), 50, 0.01); proche(C.partSous(q, 1050), 7.5, 0.01); assert.equal(C.partSous(q, 600), 0); assert.ok(C.partSous(q, 9000) > 95);
+  assert.equal(C.partSous(null, 1000), null); assert.equal(C.mediane(q), 1900); assert.match(C.surX(12.5), /sur 8$/);
+});
+test('annonce de vente collée', () => {
+  const r = C.lireAnnonce("Appartement 3 pièces 61 m²\n21000 Dijon (Port du Canal)\n123\u202f000 €\n2 016 €/m²\nDPE : D\nCharges de copropriété : 1 450 €/an\nTaxe foncière 1 100 €\nBalcon de 6 m². Honoraires 5 000 € inclus. Construit en 1974. 12 rue de Longvic");
+  assert.deepEqual(r, { prix: 123000, copro: 1450, taxeFonciere: 1100, surface: 61, pieces: 3, dpe: 'D', type: 'app', annee: 1974, cp: '21000', ville: 'Dijon', rue: '12 rue de Longvic' });
+  const m = C.lireAnnonce('Maison 5 pièces 105m2 terrain de 450 m² - Chenôve 21300. Prix : 239.000 € honoraires charge vendeur. Classe énergie E');
+  assert.equal(m.type, 'mai'); assert.equal(m.surface, 105); assert.equal(m.terrain, 450); assert.equal(m.prix, 239000); assert.equal(m.ville, 'Chenôve');
+  assert.equal(C.lireAnnonce('Box fermé à vendre 21000 Dijon 17 500 €').type, 'gar'); assert.deepEqual(C.lireAnnonce('bonjour'), {});
+});
+test('annonce de location collée : loyer ramené hors charges', () => {
+  const r = C.lireAnnonce('Appartement T2 40,5 m² meublé\nLyon 69003\n850 € CC\ndont 60 € de charges\nDépôt de garantie 1 580 €\nHonoraires charge locataire : 525 €\nClasse énergie : C', true);
+  assert.equal(r.loyer, 790); assert.equal(r.charges, 60); assert.equal(r.depot, 1580); assert.equal(r.honoraires, 525); assert.equal(r.bail, 'meuble'); assert.equal(r.surface, 40.5);
+});
+test('déclencheur : au taux annoncé, le prix courant devient gagnant', () => {
+  const u = L.USAGES[0], prix = dijon.pa * u.surface, d = L.declencheur(dijon, u, prix, {}, ctx2);
+  if (d.seul != null) assert.ok(L.seuil(dijon, u, { taux: d.seul }, ctx2) >= prix * 0.995);
+  const [r, t] = L.declencheur(dijon, u, prix, {}, ctx2).avec ?? [null]; if (r) assert.ok(L.seuil(dijon, u, { taux: t }, ctx2) >= prix * (1 - r / 100) * 0.995);
+  assert.ok(d.seul != null || d.avec);
+});

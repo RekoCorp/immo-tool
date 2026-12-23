@@ -3,6 +3,7 @@ import { D, VILLES, chercherAdresse, ventesAutour, risques, dpeAutour } from './
 import { estimer } from './estimation.js';
 import { REGIMES } from './finance.js';
 import { DECOTE, analyser, hypotheses, indiceLocal } from './analyse.js';
+import { collerAnnonce } from './trouver.js';
 import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };
@@ -26,7 +27,7 @@ export function champsPret(change, H = {}) {
 }
 
 export function vueOffre() {
-  const resultat = h('div', { 'aria-live': 'polite' }), erreur = h('p', { class: 'erreur', role: 'alert' }), forme = h('form', { novalidate: true });
+  const resultat = h('div', { 'aria-live': 'polite' }), erreur = h('p', { class: 'erreur', role: 'alert' }), forme = h('form', { novalidate: true }), lu = h('p', { class: 'doux', role: 'status' });
   let ventes = null, est = null, cleVentes = '', tour = 0, lance = false, minuterie;
   const change = () => { sauver(); if (lance) { clearTimeout(minuterie); minuterie = setTimeout(() => calculer(false), 350); } };
   const redessiner = () => { change(); dessiner(); };
@@ -34,8 +35,9 @@ export function vueOffre() {
   if (!o.code && !o.surface) { const p = memoire.lire('projet', {}); if (p.surface > 0) preparerOffre({ ...p, type: p.type ?? 'app', but: p.but ?? 'habiter' }); }
 
   function dessiner() {
-    const c = D.parCode.get(o.code), H = hypotheses(o, fin, c, D.meta), loc = o.projet === 'louer', ouvert = [...forme.querySelectorAll('details')].map((d) => d.open);
+    const c = D.parCode.get(o.code), H = hypotheses(o, fin, c, D.meta), loc = o.projet === 'louer', ouvert = [...forme.querySelectorAll('details:not(.coller)')].map((d) => d.open);
     forme.replaceChildren(
+      collerAnnonce(o, false, (message) => { change(); dessiner(); erreur.textContent = ''; lu.textContent = message; if (o.code && o.surface > 0 && o.prix > 0) calculer(true); }), lu,
       suggestions('Adresse du bien', o.adresse, chercherAdresse, (a) => { if (a) Object.assign(o, { adresse: a.label, code: a.code, lat: a.precis ? a.lat : null, lon: a.precis ? a.lon : null }); else Object.assign(o, { adresse: null, code: null, lat: null, lon: null }); change(); }, { exemple: '12 rue Victor Hugo, Angers', aide: 'La rue suffit. Sans adresse, saisissez la ville.' }),
       choix(o, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], redessiner),
       h('div', { class: 'champs' }, champ(o, 'surface', 'Surface', { unite: 'm²' }, change), champ(o, 'pieces', 'Pièces', {}, change), o.type === 'mai' && champ(o, 'terrain', 'Terrain', { unite: 'm²' }, change),
@@ -117,7 +119,7 @@ export function vueOffre() {
         table(['Date', 'Rue', '#Surface', '#Prix', '#€/m² actualisé'], est.comparables.map((x) => h('tr', {}, h('td', {}, periode(x.v[0].slice(0, 7))), h('td', { class: 'long' }, x.v[7] || '–'), h('td', { class: 'n' }, `${nb(x.v[2])} m²`), h('td', { class: 'n' }, eur(x.v[1])), h('td', { class: 'n' }, nb(x.pm2))))),
         h('p', { class: 'doux' }, "L'état, l'étage, la vue et l'extérieur ne figurent pas dans ces ventes. À vous de les juger sur place.")),
       autour(),
-      h('section', {}, h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { const l = memoire.lire('offres', []).filter((x) => x.cle !== cleBien); l.unshift({ cle: cleBien, o: { ...o }, prix: o.prix, plafond: a.plafond ?? null, verdict: a.verdict.titre, affaire: sansPrix ? 'À confirmer' : a.affaire.court, rang: sansPrix ? 3 : a.affaire.rang, ecart: a.ecart ?? null, mens: p.total, treso: a.location?.tresorerieMois ?? null, date: aujourdhui() }); memoire.ecrire('offres', l.slice(0, 30)); comparer(); } }, 'Garder pour comparer'), c && h('a', { href: `#villes/${VILLES.has(c.code) ? c.code : o.code}` }, `Voir le marché à ${c.nom}`))), zoneCompare));
+      h('section', {}, h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { const avant = memoire.lire('offres', []), vu = avant.find((x) => x.cle === cleBien), l = avant.filter((x) => x.cle !== cleBien); l.unshift({ cle: cleBien, histo: [...(vu?.histo ?? []), ...(vu && vu.prix !== o.prix ? [{ prix: vu.prix, date: vu.date }] : [])].slice(-12), o: { ...o }, prix: o.prix, plafond: a.plafond ?? null, verdict: a.verdict.titre, affaire: sansPrix ? 'À confirmer' : a.affaire.court, rang: sansPrix ? 3 : a.affaire.rang, ecart: a.ecart ?? null, mens: p.total, treso: a.location?.tresorerieMois ?? null, date: aujourdhui() }); memoire.ecrire('offres', l.slice(0, 30)); comparer(); } }, 'Garder pour comparer'), c && h('a', { href: `#villes/${VILLES.has(c.code) ? c.code : o.code}` }, `Voir le marché à ${c.nom}`))), zoneCompare));
   }
 
   let dernierLieu = '', zoneLieu = null;
@@ -141,13 +143,13 @@ export function vueOffre() {
   const zoneCompare = h('section');
   function comparer() {
     const l = memoire.lire('offres', []);
-    zoneCompare.replaceChildren(...(l.length ? [h('h2', {}, 'Mes offres'), table(['Bien', 'Avis', '#Prix', '#Plafond', '#Écart marché', '#Mensualité', ''], [...l].sort((x, y) => (x.rang ?? 9) - (y.rang ?? 9) || (x.ecart ?? 0) - (y.ecart ?? 0)).map((x) => h('tr', { class: x.rang === 0 ? 'retenu' : null }, h('td', { class: 'long' }, h('button', { class: 'lien', type: 'button', onclick: () => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x.o); sauver(); dessiner(); calculer(true); } }, x.o.adresse), h('br'), `${nb(x.o.surface)} m², ${x.o.projet === 'louer' ? 'à louer' : 'à habiter'}`), h('td', {}, x.affaire ?? 'À relancer'), h('td', { class: 'n' }, eur(x.prix)), h('td', { class: 'n' }, eur(x.plafond)), h('td', { class: 'n' }, evo(x.ecart)), h('td', { class: 'n' }, eur(x.mens)), h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.adresse}`, onclick: () => { memoire.ecrire('offres', l.filter((y) => y !== x)); comparer(); } }, 'Retirer')))))] : []));
+    zoneCompare.replaceChildren(...(l.length ? [h('h2', {}, 'Mes offres'), table(['Bien', 'Avis', '#Prix', '#Plafond', '#Écart marché', '#Mensualité', ''], [...l].sort((x, y) => (x.rang ?? 9) - (y.rang ?? 9) || (x.ecart ?? 0) - (y.ecart ?? 0)).map((x) => h('tr', { class: x.rang === 0 ? 'retenu' : null }, h('td', { class: 'long' }, h('button', { class: 'lien', type: 'button', onclick: () => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x.o); sauver(); dessiner(); calculer(true); } }, x.o.adresse), h('br'), `${nb(x.o.surface)} m², ${x.o.projet === 'louer' ? 'à louer' : 'à habiter'}`), h('td', {}, x.affaire ?? 'À relancer'), h('td', { class: 'n' }, eur(x.prix), x.histo?.length > 0 && h('small', { class: 'bloc-petit' }, `${evo(100 * (x.prix / x.histo[0].prix - 1))} depuis le ${periode(x.histo[0].date)}`)), h('td', { class: 'n' }, eur(x.plafond)), h('td', { class: 'n' }, evo(x.ecart)), h('td', { class: 'n' }, eur(x.mens)), h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.adresse}`, onclick: () => { memoire.ecrire('offres', l.filter((y) => y !== x)); comparer(); } }, 'Retirer')))))] : []));
   }
 
   forme.addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); calculer(true); });
   dessiner(); comparer();
   if (!o.code) resultat.append(h('div', { class: 'resultats' }, h('p', { class: 'intro' }, `Saisissez une annonce. Elle est comparée aux ${nb(D.meta.nbVentes)} ventes de logements enregistrées par l'État depuis ${D.meta.dvfAnnees[0]}, puis à votre budget.`), zoneCompare));
   else if (o.surface && o.prix) calculer(false);
-  return [onglets('offre', ''), h('section', {}, h('h1', {}, 'Cette offre vaut-elle son prix ?')), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, forme), resultat)];
+  return [onglets('offre', 'acheter'), h('section', {}, h('h1', {}, 'Cette offre vaut-elle son prix ?')), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, forme), resultat)];
 }
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
