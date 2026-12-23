@@ -36,6 +36,7 @@ COMMUNES = [("69381", "Lyon 1er Arrondissement", "69001", 29000, 45.770, 4.829, 
             ("87085", "Limoges", "87000", 130000, 45.835, 1.262, 1600, 1850, False),
             ("49007", "Angers", "49000", 157000, 47.471, -0.552, 3100, 3500, False),
             ("29019", "Brest", "29200", 140000, 48.390, -4.486, 2150, 2700, False),
+            ("21231", "Dijon", "21000", 161000, 47.323, 5.040, 2650, 3000, False),
             ("26190", "Marsanne", "26740", 1300, 44.645, 4.876, 0, 2100, False),
             ("67482", "Strasbourg", "67000", 291000, 48.573, 7.752, 0, 0, False)]
 
@@ -67,13 +68,18 @@ def dvf(annee: int) -> bytes:
                 f.write(",".join(rang(**com, type_local="Dépendance")) + "\n")
                 if type_ == "Maison":   # même maison répétée pour le jardin
                     f.write(",".join(rang(**com, **loc, code_nature_culture="J", surface_terrain=200)) + "\n")
+        for _ in range(60 if pa else 0):          # garages vendus seuls
+            n += 1
+            f.write(",".join(rang(id_mutation=f"{annee}-{n}", date_mutation=f"{annee}-{al.randint(1, 12):02d}-{al.randint(1, 28):02d}", nature_mutation="Vente",
+                    valeur_fonciere=round(pa * 5 * al.lognormvariate(0, .25)), adresse_nom_voie="RUE DES LILAS", code_commune=code, code_departement=code[:2], id_parcelle=f"{code}000AC{n:04d}",
+                    type_local="Dépendance", lot1_numero=n, nombre_lots=1, longitude=round(lon + al.gauss(0, .012), 6), latitude=round(lat + al.gauss(0, .008), 6))) + "\n")
     return gzip.compress(f.getvalue().encode())
 
 
 def loyers(fact):
     out = ["id_zone;INSEE_C;LIBGEO;EPCI;DEP;REG;loypredm2;lwr.IPm2;upr.IPm2;TYPPRED;nbobs_com;nbobs_mail;R2_adj"]
     for code, nom, _, pop, *_r in COMMUNES:
-        v = {"69381": 17.9, "69383": 16.8, "69266": 14.9, "42218": 9.4, "87085": 10.1, "49007": 13.6, "29019": 11.6}.get(code, 9.8) * fact
+        v = {"69381": 17.9, "69383": 16.8, "69266": 14.9, "42218": 9.4, "87085": 10.1, "49007": 13.6, "29019": 11.6, "21231": 13.4}.get(code, 9.8) * fact
         out.append(f'1;{code};{nom};1;{code[:2]};1;{str(round(v, 6)).replace(".", ",")};8,1;12,1;{"commune" if pop > 5000 else "maille"};50;500;0,8')
     return "\n".join(out).encode("cp1252")
 
@@ -110,7 +116,7 @@ def reponse(chemin: str):
         vs = {}
         for a in range(2021, 2026):
             for code, t, v in P.ventes_de(csv.DictReader(io.StringIO(gzip.decompress(dvf(a)).decode()))):
-                vs.setdefault(code, {"app": [], "mai": []})[t].append(v[1] / v[2])
+                vs.setdefault(code, {"app": [], "mai": [], "gar": []})[t].append(v[1] / v[2])
         f = lambda l: f"{len(l)},0,{statistics.median(l):.0f}" if l else ",,"  # noqa: E731
         return ("code_geo,echelle_geo,nb_ventes_whole_appartement,x,med_prix_m2_whole_appartement,nb_ventes_whole_maison,y,med_prix_m2_whole_maison\n"
                 + "\n".join(f"{k},commune,{f(v['app'])},{f(v['mai'])}" for k, v in vs.items())).encode()
@@ -156,14 +162,38 @@ def reponse(chemin: str):
     if "61816c6e" in c:
         return json.dumps({"resources": [{"title": "LOVAC xlsx", "format": "xlsx", "url": ""}, {"title": "Lovac_opendata_Communes.csv", "format": "csv", "url": "https://static.test/lovac.csv"}]}).encode()
     if c.endswith("lovac.csv"):
-        v = {"42218": 7.9, "87085": 5.6, "69381": 1.6, "69383": 1.2, "69266": 1.5, "49007": 1.2, "29019": 2.3}
+        v = {"42218": 7.9, "87085": 5.6, "69381": 1.6, "69383": 1.2, "69266": 1.5, "49007": 1.2, "29019": 2.3, "21231": 1.4}
         return ("CODGEO_26;LIBGEO_26;pp_vacant_26;pp_vacant_plus_2ans_26;ff_pp_total_25;pp_vacant_25;pp_vacant_plus_2ans_25;ff_pp_total_24\n"
                 + "\n".join(f"{k};x;900;{round(x * 100)};10 000;1;1;1" for k, x in v.items()) + "\n26190;x;16;s;361;s;s;358").encode()
     if "65671587" in c:
         return json.dumps({"resources": [{"title": "Liste ensemble des communes - Zonage ABC en vigueur 26 juin 2026.csv", "format": "csv", "url": "https://static.test/abc.csv"}]}).encode()
     if c.endswith("abc.csv"):
-        z = {"69123": "A", "69266": "A", "42218": "B2", "87085": "B2", "49007": "B1", "29019": "B1", "26190": "C", "67482": "A"}
+        z = {"69123": "A", "69266": "A", "42218": "B2", "87085": "B2", "49007": "B1", "29019": "B1", "21231": "B1", "26190": "C", "67482": "A"}
         return ("CODGEO;Département;LIBGEO;Zonage en vigueur\n" + "\n".join(f"{k};{k[:2]};x;{v}" for k, v in z.items())).encode()
+    if "657c88da" in c:
+        return json.dumps({"resources": [{"title": "Zonage TLV", "format": "csv", "last_modified": "2025-12-30T09:48", "url": "https://static.test/tlv.csv"}]}).encode()
+    if c.endswith("tlv.csv"):
+        tendues = ["69123", "69266", "29019"] + [f"9{i:04d}" for i in range(900)]
+        return ("CODGEO25,LIBGEO,Zonage TLV 2013,Zonage TLV post décret 22/12/2025\n" + "\n".join(f"{k},x,TLV,{'1. Tendue' if k in tendues else '3. Non tendue'}" for k in tendues + ["21231"])).encode()
+    if c.endswith("baremes.csv"):
+        o = ["commune,insee_code,secteur_id,label,rooms,epoch,furnished,dwelling_type,ref_minore,ref_median,ref_majore,valid_from,valid_to"]
+        for k in range(1, 10):
+            for p in range(1, 5):
+                for i, ep in enumerate(("<1946", "1946-1970", "1971-1990", ">1990")):
+                    for m in (0, 1):
+                        r = 19 - 2 * p + i * .5 + 2 * m
+                        o.append(f"Lyon {k},6938{k},6938{k}01,Lyon {k} zone 1,{p},{ep},{'true' if m else 'false'},,{r * .7:.1f},{r:.1f},{r * 1.2:.2f},2025-11-01,2099-10-31")
+        return "\n".join(o).encode()
+    if c.endswith("zones.geojson"):
+        carre = lambda lo, la: [[[lo - .02, la - .02], [lo + .02, la - .02], [lo + .02, la + .02], [lo - .02, la + .02], [lo - .02, la - .02]]]  # noqa: E731
+        return json.dumps({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"insee_code": f"6938{k}", "secteur_id": f"6938{k}01", "label": f"Lyon {k} zone 1"},
+                           "geometry": {"type": "Polygon", "coordinates": carre(4.829 if k == 1 else 4.855, 45.770 if k == 1 else 45.757)}} for k in range(1, 10)]}).encode()
+    if "001515333" in c:
+        return "".join(f'<Obs TIME_PERIOD="{a}-Q{t}" OBS_VALUE="{117 * 1.013 ** (a + t / 4 - 2008):.2f}"/>' for a in range(2008, 2027) for t in range(1, 5) if (a, t) <= (2026, 3)).encode()
+    if "/ECB/YC/" in c:
+        j = [dt.date(2026, 12, 22) - dt.timedelta(days=i) for i in range(500, -1, -1)]
+        j = [x for x in j if x.weekday() < 5]
+        return json.dumps({"series": {"docs": [{"period": [x.isoformat() for x in j], "value": [round(3 + i * .001, 3) for i in range(len(j))]}]}}).encode()
     if "exports/csv" in c:
         return b"insee_com;taux_global_tfb;taux_plein_teom\n69123;32.82;5.19\n69266;37.1;5\n42218;43.4;9\n87085;45.2;9\n49007;53.9;9\n29019;47.7;9"
     if "fiscalite-locale" in c:

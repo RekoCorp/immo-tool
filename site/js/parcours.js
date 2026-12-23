@@ -1,4 +1,4 @@
-import { h, memoire, pct, table, externe, periode } from './ui.js';
+import { h, memoire, pct, table, externe, onglets, periode } from './ui.js';
 import { D } from './donnees.js';
 
 const ETAPES = [
@@ -46,6 +46,42 @@ const ETAPES = [
     ['declaration', "Déclarer l'occupation du logement aux impôts", 'À faire en ligne, dans l’espace « Biens immobiliers ».']]],
 ];
 
+const ETAPES_LOUER = [
+  ['Fixer mon budget', [
+    ['l-budget', 'Viser un loyer charges comprises sous un tiers de mes revenus', "Ajoutez l'énergie, l'assurance et internet : c'est le vrai coût du logement."],
+    ['l-aides', 'Simuler mes aides avant de chercher', "L'aide au logement dépend de vos revenus, de la ville et du loyer.", ['https://www.caf.fr/', 'Simulateur de la CAF']],
+    ['l-visale', 'Demander une garantie Visale', 'Elle remplace un garant, gratuitement, pour les moins de 31 ans et beaucoup de salariés.', ['https://www.visale.fr/', 'Tester mon éligibilité']],
+    ['l-entree', "Prévoir l'argent du premier mois", 'Loyer, dépôt de garantie, honoraires, déménagement : souvent trois mois de loyer. Action Logement peut avancer le dépôt sans intérêts.']]],
+  ['Préparer un dossier solide', [
+    ['l-dossier', 'Créer un DossierFacile', "Service public gratuit : dossier vérifié, documents marqués contre l'usurpation d'identité.", ['https://www.dossierfacile.logement.gouv.fr/', 'DossierFacile']],
+    ['l-interdits', 'Refuser les pièces interdites', "Relevé de compte, carte Vitale, chèque de réservation, dossier médical : un bailleur n'a pas le droit de les demander."],
+    ['l-reactif', 'Répondre aux annonces dans la journée', 'Message court : qui, revenus, garant, date, disponibilités de visite.']]],
+  ['Repérer les pièges avant la visite', [
+    ['l-arnaque', "Ne jamais payer avant la visite et la signature", "Loyer très bas, propriétaire à l'étranger, virement ou coupon demandé : c'est une arnaque."],
+    ['l-loyer', 'Passer le loyer dans la page Offre', 'Elle le compare au marché et, là où il existe, au plafond légal du quartier.'],
+    ['l-dpe', "Écarter les logements classés G, chiffrer les F et E", "Un petit loyer avec de grosses factures coûte plus cher qu'un loyer moyen bien isolé."]]],
+  ['Visiter', [
+    ['l-humidite', 'Chercher humidité, moisissures, aérations bouchées', 'Ouvrez les placards, touchez les murs froids, sentez.'],
+    ['l-tests', "Tester eau chaude, pression, chauffage, prises, fenêtres, réseau mobile", 'Demandez les factures d’énergie de l’an dernier.'],
+    ['l-voisins', 'Revenir le soir et parler à un voisin', 'Bruit, ascenseur, charges, relation avec le bailleur.'],
+    ['l-charges', 'Demander ce que couvrent les charges', 'Une provision est régularisée chaque année sur justificatifs. Un forfait ne l’est jamais.']]],
+  ['Signer le bail', [
+    ['l-bail', 'Lire tout le bail avant de signer', "Surface, loyer hors charges, charges, durée, dernier loyer du locataire précédent, plafond légal s'il existe."],
+    ['l-depot', 'Vérifier le dépôt : un mois en vide, deux en meublé', 'Hors charges. Interdit pour un bail mobilité.'],
+    ['l-frais', "Vérifier les honoraires d'agence", "Plafonnés au m². La visite, le dossier, le bail et l'état des lieux seulement. Rien à payer si vous louez à un particulier."],
+    ['l-assurance', "Assurer le logement avant la remise des clés", "Obligatoire. Comparez : celle de l'agence n'est jamais imposée."]]],
+  ['Entrer', [
+    ['l-edl', "Faire un état des lieux minutieux, avec photos datées", "C'est lui qui décide si vous récupérez votre dépôt. Notez chaque rayure."],
+    ['l-10j', "Le compléter dans les 10 jours si besoin", 'Et pendant le premier mois de chauffe pour les radiateurs.'],
+    ['l-compteurs', 'Relever les compteurs et choisir son énergie', "Le contrat du locataire précédent ne vous engage pas."]]],
+  ['Vivre et partir sans rien perdre', [
+    ['l-revision', "Contrôler chaque hausse de loyer", "Une fois par an au plus, si le bail le prévoit, dans la limite de l'indice officiel. Aucune hausse pour un DPE F ou G."],
+    ['l-regul', 'Demander les justificatifs des charges', 'Vous pouvez réclamer un trop-payé sur trois ans.'],
+    ['l-preavis', 'Donner son préavis par lettre recommandée', "Un mois en meublé ou en zone tendue, trois mois sinon, sauf motif prévu par la loi : mutation, perte d'emploi, santé."],
+    ['l-retour', 'Récupérer son dépôt de garantie', "Un mois si l'état des lieux est conforme, deux sinon. Au-delà, 10 % du loyer hors charges s'ajoutent par mois de retard."],
+    ['l-litige', 'En cas de conflit, saisir la conciliation', "Gratuit. L'ADIL de votre département conseille aussi gratuitement.", ['https://www.anil.org/lanil-et-les-adil/votre-adil/', 'Trouver mon ADIL']]]],
+];
+
 const plus = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x; };
 const iso = (x) => x.toISOString().slice(0, 10);
 export function echeances(reception) {
@@ -54,15 +90,16 @@ export function echeances(reception) {
   return [['Fin du droit de rétractation', iso(r), '10 jours après réception du compromis signé, reporté si ce jour tombe un week-end ou un jour férié (fériés non calculés)'], ['Demandes de prêt déposées', iso(plus(reception, 15)), 'recommandé, pour garder de la marge'], ["Durée minimale légale de la condition de prêt", iso(plus(reception, 30)), '1 mois. Vérifiez la date écrite dans votre compromis'], ['Accord de prêt', iso(plus(reception, 60)), 'si vous avez négocié 60 jours'], ["Signature de l'acte", iso(plus(reception, 90)), 'délai courant, environ 3 mois']];
 }
 
-export function vueParcours() {
-  const faits = memoire.lire('etapes', {}), total = ETAPES.flatMap((e) => e[1]).length, compte = h('p', { class: 'intro' });
-  const maj = () => { compte.textContent = `${Object.values(faits).filter(Boolean).length} points réglés sur ${total}.`; };
+export function vueParcours(arg) {
+  const louer = arg === 'louer', LISTE = louer ? ETAPES_LOUER : ETAPES, cles = LISTE.flatMap((e) => e[1].map((x) => x[0]));
+  const faits = memoire.lire('etapes', {}), total = LISTE.flatMap((e) => e[1]).length, compte = h('p', { class: 'intro' });
+  const maj = () => { compte.textContent = `${cles.filter((k) => faits[k]).length} points réglés sur ${total}.`; };
   const dates = h('div'), date = h('input', { type: 'date', value: memoire.lire('compromis', ''), onchange: () => { memoire.ecrire('compromis', date.value); calcule(); } });
   const calcule = () => dates.replaceChildren(date.value ? table(['Étape', 'Date', 'À savoir'], echeances(date.value).map(([a, b, c]) => h('tr', {}, h('td', { class: 'long' }, a), h('td', {}, periode(b)), h('td', { class: 'long' }, c)))) : '');
   maj(); calcule();
-  return [h('section', {}, h('h1', {}, 'De la recherche aux clés'), compte),
-    h('section', { class: 'bloc' }, h('h2', {}, 'Mes échéances'), h('label', { class: 'champ' }, h('span', {}, 'Compromis signé reçu le'), date), dates),
-    h('ol', { class: 'etapes' }, ETAPES.map(([t, l]) => h('li', { class: 'bloc' }, h('h2', {}, t), h('ul', {}, l.map(([k, nom, aide, lien]) => h('li', {}, h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: !!faits[k], onchange: (e) => { faits[k] = e.target.checked; memoire.ecrire('etapes', faits); maj(); } }), h('span', {}, nom, h('small', {}, aide))), lien && externe(...lien)))))))];
+  return [onglets('parcours', louer ? 'louer' : ''), h('section', {}, h('h1', {}, louer ? 'Louer sans se faire avoir' : 'De la recherche aux clés'), compte),
+    !louer && h('section', { class: 'bloc' }, h('h2', {}, 'Mes échéances'), h('label', { class: 'champ' }, h('span', {}, 'Compromis signé reçu le'), date), dates),
+    h('ol', { class: 'etapes' }, LISTE.map(([t, l]) => h('li', { class: 'bloc' }, h('h2', {}, t), h('ul', {}, l.map(([k, nom, aide, lien]) => h('li', {}, h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: !!faits[k], onchange: (e) => { faits[k] = e.target.checked; memoire.ecrire('etapes', faits); maj(); } }), h('span', {}, nom, h('small', {}, aide))), lien && externe(...lien)))))))];
 }
 
 export function vueSources() {
@@ -73,5 +110,5 @@ export function vueSources() {
       table(['Donnée', '#Écart', 'Résultat', 'Méthode'], (D.meta.controles ?? []).map((x) => h('tr', {}, h('td', { class: 'long' }, x.nom), h('td', { class: 'n' }, pct(Math.abs(x.ecart))), h('td', { class: x.ok ? '' : 'erreur' }, x.ok ? 'Conforme' : 'À vérifier'), h('td', { class: 'long' }, x.aide))))),
     h('section', {}, h('h2', {}, 'Interrogées en direct'), h('p', {}, "Adresses (Géoplateforme de l'IGN), risques (Géorisques) et diagnostics énergétiques (ADEME). L'adresse saisie leur est envoyée pour obtenir la réponse.")),
     h('section', {}, h('h2', {}, 'Règles fiscales et bancaires'), h('p', { class: age > 200 ? 'erreur' : null }, `Relues le ${periode(D.regles.verifieLe)}. ${age > 200 ? 'Elles datent de plus de six mois : vérifiez-les avant de décider. ' : ''}Aucune API publique ne les fournit : elles se modifient à la main dans le fichier regles.json.`)),
-    h('section', {}, h('h2', {}, 'Limites à connaître'), h('ul', {}, ["Les ventes sont publiées avec 4 à 10 mois de retard. L'outil les actualise avec l'indice Notaires-INSEE le plus local disponible.", "L'Alsace, la Moselle et Mayotte ne publient pas leurs prix de vente.", 'Seules les ventes d’un logement unique sont retenues. Les ventes en bloc et le neuf sur plan sont écartés.', 'La surface est celle du cadastre. Elle peut différer de la surface Carrez de l’annonce.', "Les loyers sont des loyers d'annonce, charges comprises. L'outil en retire 10 %. L'encadrement des loyers n'est pas pris en compte.", 'Les impôts sont simplifiés : ni surtaxe sur les plus-values élevées, ni CSG déductible, ni SCI.'].map((x) => h('li', {}, x))))];
+    h('section', {}, h('h2', {}, 'Limites à connaître'), h('ul', {}, ["Les ventes sont publiées avec 4 à 10 mois de retard. L'outil les actualise avec l'indice Notaires-INSEE le plus local disponible.", "L'Alsace, la Moselle et Mayotte ne publient pas leurs prix de vente.", 'Seules les ventes d’un logement unique sont retenues. Les ventes en bloc et le neuf sur plan sont écartés.', 'La surface est celle du cadastre. Elle peut différer de la surface Carrez de l’annonce.', "Les loyers sont des loyers d'annonce, charges comprises. L'outil en retire 10 %. Le plafond légal n'est vérifié que dans l'analyse d'une location.", 'Un garage vendu seul est classé « dépendance » : quelques caves s’y glissent et tirent le prix médian vers le bas.', 'Les impôts sont simplifiés : ni surtaxe sur les plus-values élevées, ni CSG déductible, ni SCI.'].map((x) => h('li', {}, x))))];
 }

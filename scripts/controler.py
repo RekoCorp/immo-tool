@@ -10,7 +10,7 @@ from pathlib import Path
 
 # Bornes très larges : elles repèrent une erreur de calcul, pas un mouvement de marché.
 REPERES = {"75056": (6000, 16000), "69123": (2800, 7500), "13055": (2000, 6000), "33063": (2800, 7500),
-           "31555": (2200, 6000), "87085": (900, 3000), "42218": (700, 2200), "49007": (1900, 5000)}
+           "31555": (2200, 6000), "87085": (900, 3000), "42218": (700, 2200), "49007": (1900, 5000), "21231": (1700, 4500)}
 # Vacance : le secret statistique masque la plupart des petites communes.
 COUVERTURE = {"la": 95, "lm": 95, "zone": 90, "tf": 90, "vac": 25}
 
@@ -32,6 +32,11 @@ def controler(d: Path) -> list[str]:
             pb.append(f"{x['nom']} : vacance absente")
         if not x["pa"] or not bas <= x["pa"] <= haut:
             pb.append(f"{x['nom']} : {x['pa']} €/m² hors de {bas}-{haut}")
+    for code in ("21231", "69123"):
+        x = par.get(code) or {}
+        print(f"  garages {x.get('nom')} : {x.get('pg')} € ({x.get('ng')} ventes), zone tendue {x.get('tendue')}, loyers plafonnés {x.get('enc')}")
+        if x.get("pg") and not 4000 <= x["pg"] <= 60000:
+            pb.append(f"{x['nom']} : garage médian à {x['pg']} €")
     for col, mini in COUVERTURE.items():
         p = 100 * sum(x[col] is not None for x in v) / len(v)
         print(f"  couverture {col:<5} {p:.0f} %")

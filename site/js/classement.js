@@ -1,7 +1,7 @@
 // Classement des villes. Pur : testé sans navigateur.
 import { VILLES } from './donnees.js';
 
-export const col = (c, t) => t === 'app' ? { pm2: c.pa, n: c.na, np: c.npa, e1: c.e1a, e5: c.e5a, loyer: c.la } : { pm2: c.pm, n: c.nm, np: c.npm, e1: c.e1m, e5: c.e5m, loyer: c.lm };
+export const col = (c, t) => t === 'gar' ? { pm2: c.pg, n: c.ng, np: c.npg, e1: c.e1g, e5: c.e5g, loyer: null } : t === 'app' ? { pm2: c.pa, n: c.na, np: c.npa, e1: c.e1a, e5: c.e5a, loyer: c.la } : { pm2: c.pm, n: c.nm, np: c.npm, e1: c.e1m, e5: c.e5m, loyer: c.lm };
 
 /** Rendement brut indicatif : loyer hors charges (−10 %) rapporté au prix majoré de 8 % de frais. */
 export const rendement = (c, t) => { const x = col(c, t); return x.pm2 && x.loyer ? 100 * x.loyer * 0.9 * 12 / (x.pm2 * 1.08) : null; };

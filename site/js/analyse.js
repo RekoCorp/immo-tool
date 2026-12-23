@@ -49,6 +49,12 @@ export function financer(prix, o, H, regles) {
   return { notaire, frais, coutTotal: avant + frais, ...{ pret: pret({ capital, taux: H.taux, annees: H.annees, assurance: H.assurance, frais }) } };
 }
 
+/** Acheter comparé à louer le même bien. Un locataire paie aussi des charges (10 % du loyer affiché) : on ne les compte pas deux fois. */
+export function comparerLocation(prix, valeur, H, F) {
+  const copro = Math.max(H.copro * 0.4, H.copro - H.loyer * 12 / 9);
+  return acheterOuLouer({ pret: { capital: F.pret.capital, taux: H.taux, annees: H.annees, assurance: H.assurance }, apport: Math.min(H.apport, F.coutTotal), valeur, chargesProprio: copro + H.taxeFonciere + (prix + H.travaux) * 0.007, loyer: H.loyer, hausseLoyer: H.hausseLoyer, haussePrix: H.haussePrix, placement: 2.5, fraisRevente: 5 });
+}
+
 /** Les quatre régimes fiscaux d'une location à ce prix, du plus rentable au moins rentable. */
 export function simulerLocation(prix, o, H, regles) {
   const f = financer(prix, o, H, regles);
@@ -70,7 +76,7 @@ export function analyser(o, fin, est, { commune, regles, meta }) {
     r.regimes = base(o.prix); r.location = r.regimes[0];
     r.limites.push({ nom: 'Rentabilité', aide: `trésorerie d'au moins ${e0(H.tresorerieMin)} par mois`, prix: prixMax((p) => base(p).some((x) => x.valide && x.tresorerieAn1 >= H.tresorerieMin && x.tresorerieMois >= H.tresorerieMin), 3e6) });
   } else if (!loc && H.loyer) {
-    r.acheterLouer = acheterOuLouer({ pret: { capital: F.pret.capital, taux: H.taux, annees: H.annees, assurance: H.assurance }, apport: Math.min(H.apport, F.coutTotal), valeur: valeur ? Math.min(valeur.milieu, total) : total, chargesProprio: H.copro + H.taxeFonciere + total * 0.007, loyer: H.loyer, hausseLoyer: H.hausseLoyer, haussePrix: H.haussePrix, placement: 2.5, fraisRevente: 5 });
+    r.acheterLouer = comparerLocation(o.prix, valeur ? Math.min(valeur.milieu, total) : total, H, F);
   }
   if (valeur) r.limites.push({ nom: 'Marché', aide: H.travaux ? 'milieu du marché, travaux déduits' : 'milieu du marché', prix: Math.max(0, valeur.milieu - H.travaux) });
   if (revenusBanque) {

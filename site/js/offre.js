@@ -1,4 +1,4 @@
-import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, coche, suggestions, table, montants, externe } from './ui.js';
+import { h, eur, nb, pct, evo, periode, memoire, champ, choix, liste, coche, suggestions, table, montants, onglets, externe } from './ui.js';
 import { D, VILLES, chercherAdresse, ventesAutour, risques, dpeAutour } from './donnees.js';
 import { estimer } from './estimation.js';
 import { REGIMES } from './finance.js';
@@ -145,6 +145,6 @@ export function vueOffre() {
   dessiner(); comparer();
   if (!o.code) resultat.append(h('div', { class: 'resultats' }, h('p', { class: 'intro' }, `Saisissez une annonce. Elle est comparée aux ${nb(D.meta.nbVentes)} ventes de logements enregistrées par l'État depuis ${D.meta.dvfAnnees[0]}, puis à votre budget.`), zoneCompare));
   else if (o.surface && o.prix) calculer(false);
-  return [h('section', {}, h('h1', {}, 'Cette offre vaut-elle son prix ?')), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, forme), resultat)];
+  return [onglets('offre', ''), h('section', {}, h('h1', {}, 'Cette offre vaut-elle son prix ?')), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, forme), resultat)];
 }
 const aujourdhui = () => new Date().toISOString().slice(0, 10);

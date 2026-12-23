@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths-ignore: ['secours/**', '**.md']
   schedule:
-    - cron: '17 3 * * 2'   # chaque mardi
+    - cron: '17 3 * * *'   # chaque nuit : seul ce qui a changé à la source change sur le site
   workflow_dispatch:
     inputs:
       collecte:
@@ -99,6 +99,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add secours
+          # Le taux quotidien bouge chaque jour : seul, il n'est archivé qu'une fois par semaine.
+          autres=$(git diff --cached --name-only | grep -v -e secours/jour.json -e secours/derniere-collecte.txt || true)
+          [ -n "$autres" ] || [ "$(date -u +%u)" = 2 ] || { echo "Rien de nouveau à archiver."; exit 0; }
           git diff --cached --quiet || { git commit -m "Collecte du $(date -u +%F)"; git pull --rebase; git push; }
 
   publier:
@@ -147,7 +150,7 @@ jobs:
           PROPRIO: ${{ github.repository_owner }}
           SITE: ${{ needs.publier.outputs.url }}
         run: |
-          printf '\n@%s, votre feu vert personnel : %s\n' "$PROPRIO" "$SITE" >> secours/veille-message.md
+          printf '\n@%s, le détail et votre feu vert personnel : %s\n' "$PROPRIO" "$SITE" >> secours/veille-message.md
           n=$(gh issue list --state open --json number,title --jq '[.[] | select(.title == "Veille immobilière")][0].number // empty')
           if [ -n "$n" ]; then gh issue comment "$n" --body-file secours/veille-message.md
           else gh issue create --title "Veille immobilière" --assignee "$PROPRIO" --body-file secours/veille-message.md; fi

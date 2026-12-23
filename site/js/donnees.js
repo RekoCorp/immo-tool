@@ -20,11 +20,14 @@ export const marche = () => json('data/marche.json');
 export const serieCommune = (code) => json(`data/communes/${code}.json`);
 export const serieDepartement = (dep) => json(`data/departements/${dep}.json`);
 
+/** Loyers plafonds légaux du quartier, là où un arrêté les fixe. */
+export const encadrement = (c) => c?.enc && !VILLES.has(c.code) ? json(`data/encadrement/${c.code}.json`) : Promise.resolve(null);
+
 export async function ventesAutour(commune, type, avecVoisines) {
   const propres = (await json(`data/ventes/${commune.code}.json`))?.[type] ?? [];
   if (!avecVoisines || commune.lat == null) return propres;
   const l = Math.cos(commune.lat * Math.PI / 180);
-  const proches = D.communes.filter((c) => c !== commune && c.lat != null && c[type === 'app' ? 'na' : 'nm'] > 0 && !VILLES.has(c.code))
+  const proches = D.communes.filter((c) => c !== commune && c.lat != null && c[{ app: 'na', mai: 'nm', gar: 'ng' }[type]] > 0 && !VILLES.has(c.code))
     .map((c) => [Math.hypot((c.lat - commune.lat) * 111, (c.lon - commune.lon) * 111 * l), c]).filter((x) => x[0] < 20).sort((a, b) => a[0] - b[0]).slice(0, 8);
   const autres = await Promise.all(proches.map(([, c]) => json(`data/ventes/${c.code}.json`).catch(() => null)));
   return propres.concat(...autres.map((a) => a?.[type] ?? []));

@@ -21,6 +21,10 @@
     "microBic": { "abattement": 50, "plafond": 83600 },
     "deficitFoncier": 10700
   },
+  "location": {
+    "honoraires": { "tresTendue": 12.10, "tendue": 10.09, "autre": 8.07, "etatLieux": 3.03 },
+    "source": "https://www.service-public.gouv.fr/particuliers/vosdroits/F375"
+  },
   "dpe": {
     "interdictions": { "G": 2025, "F": 2028, "E": 2034 },
     "note": "Calendrier en vigueur au 22 décembre 2026. Les députés ont voté un assouplissement le 16 décembre 2026 : vérifiez si la loi a été promulguée avant de compter dessus."

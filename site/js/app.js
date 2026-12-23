@@ -2,11 +2,12 @@ import { h, periode } from './ui.js';
 import { D, demarrer } from './donnees.js';
 import { vueMarche } from './marche.js';
 import { vueOffre } from './offre.js';
+import { vueGarage, vueLocation } from './autres-offres.js';
 import { vueVilles } from './villes.js';
 import { vuePret } from './pret.js';
 import { vueParcours, vueSources } from './parcours.js';
 
-const VUES = { marche: vueMarche, offre: vueOffre, villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources };
+const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : vueOffre)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources };
 const main = document.getElementById('contenu');
 
 function aller(premier) {

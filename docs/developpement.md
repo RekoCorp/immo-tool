@@ -22,15 +22,18 @@ Il faut Node 22 et Python 3.13, comme dans le workflow.
 | `site/js/finance.js` | prêt, comparaison de prêts, impôts, rentabilité, acheter ou louer |
 | `site/js/estimation.js` | ventes comparables et mesure d'erreur |
 | `site/js/analyse.js` | verdict sur une annonce, plafond, points à vérifier |
+| `site/js/local.js` | prix à viser, avis par ville, garages |
+| `site/js/bail.js` | analyse d'une location, plafond légal |
 | `site/js/projet.js` | feu vert personnel, leviers, villes voisines |
 | `site/js/moment.js` | score national et signaux du marché |
 | `site/js/classement.js` | classement des villes |
+| `site/js/autres-offres.js` | sous-pages Garage et Louer pour moi |
 | `site/js/marche.js`, `offre.js`, `villes.js`, `pret.js`, `parcours.js` | une page chacun |
 | `site/js/donnees.js`, `ui.js`, `graphiques.js`, `app.js` | accès aux données, composants, graphiques, navigation |
 | `secours/` | dernière copie valable de chaque source, écrite par le workflow |
 | `index.html` à la racine | page d'attente si Pages publie la branche au lieu du workflow |
 
-Les six premiers fichiers de `site/js` cités ici calculent sans toucher à la page : ce sont eux que les tests couvrent.
+Les huit premiers fichiers de `site/js` cités ici calculent sans toucher à la page : ce sont eux que les tests couvrent.
 
 ## Règles du projet
 
@@ -42,5 +45,5 @@ Les six premiers fichiers de `site/js` cités ici calculent sans toucher à la p
 ## Publication
 
 `.github/workflows/publier.yml` enchaîne quatre tâches : `construire`, `archiver`, `publier`, `alerter`.
-Un push sur `main` republie avec les données en cache. Le mardi, ou à la demande, tout est recollecté.
+Un push sur `main` republie avec les données en cache. Chaque nuit, ou à la demande, tout est recollecté.
 Une modification limitée à `secours/` ou à un fichier Markdown ne déclenche pas de publication.

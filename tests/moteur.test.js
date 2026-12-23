@@ -233,3 +233,39 @@ test('la banque peut refuser un projet que le confort accepte', async () => {
   assert.equal(avec.passe, false); assert.equal(avec.frein, 'banque'); assert.equal(avec.cible, 630);
   assert.equal(evaluer({ ...p, but: 'louer' }, f, c, { regles, meta }).surfaceMax, null);
 });
+
+// --- villes suivies, garages, location
+const regles2 = JSON.parse((await import('node:fs')).readFileSync(new URL('../site/regles.json', import.meta.url)));
+const L = await import('../site/js/local.js'), B = await import('../site/js/bail.js');
+const meta2 = { taux: Array.from({ length: 80 }, (_, i) => [`${2020 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, 1.2 + i * 0.03]), irl: [['2025-T3', 145], ['2025-T4', 145.5], ['2026-T1', 146], ['2026-T2', 147], ['2026-T3', 148]], genere: '2026-12-22' };
+const dijon = { code: '21231', nom: 'Dijon', pa: 2600, pm: 3000, pg: 15000, la: 13.4, lp: 15, lg: 12, lm: 12, zone: 'B1', tendue: 0 };
+const ctx2 = { regles: regles2, meta: meta2 };
+
+test("prix d'achat intéressant : au seuil acheter gagne, au-dessus non", () => {
+  const s = L.seuil(dijon, L.USAGES[0], {}, ctx2);
+  assert.ok(s > 30000 && s < 300000, String(s));
+  assert.ok(L.seuil(dijon, L.USAGES[0], { taux: 1 }, ctx2) > s, 'un taux plus bas relève le seuil');
+  assert.ok(L.seuil({ ...dijon, la: 20 }, L.USAGES[0], {}, ctx2) > s, 'un loyer plus haut relève le seuil');
+  assert.equal(L.seuil({ ...dijon, la: null, lp: null }, L.USAGES[0], {}, ctx2), null);
+});
+test('avis : quatre niveaux', () => assert.deepEqual([-3, 5, 20, 40].map(L.avisDe), ['oui', 'nego', 'affaire', 'non']));
+test('garage : le loyer cible donne bien le rendement visé', () => {
+  const l = L.loyerGarage(15000, '21', regles2), a = L.analyserGarage({ prix: 15000, loyer: l }, '21', regles2);
+  proche(a.rendement, 6, 0.01); proche(a.plafond, 15000, 300); assert.ok(a.apresImpot < a.rendement);
+});
+test('évolution : une valeur par trimestre connu', () => {
+  const e = L.evolution(dijon, L.USAGES[0], [['2021-T1', 2700, 100], ['2026-T1', 2600, 100]], {}, ctx2);
+  assert.equal(e.length, 2); assert.ok(e[0][2] > e[1][2], 'à taux plus bas, le seuil était plus haut');
+});
+test('location : plafond légal, dépôt, honoraires, préavis', () => {
+  const carre = [[4, 45], [5, 45], [5, 46], [4, 46], [4, 45]], enc = { grilles: [{ '2|0|0|': [15, 18], '2|1946|0|': [14, 16.8], '2|0|1|': [17, 20.4] }], zones: [{ nom: 'Z1', fin: '2027-10-31', g: 0, p: [carre] }] };
+  const lyon = { code: '69383', nom: 'Lyon 3', pa: 4400, la: 16, lp: 18, lg: 14, zone: 'A', tendue: 1 };
+  const l = { type: 'app', surface: 40, pieces: 2, loyer: 800, charges: 60, annee: 1960, lat: 45.5, lon: 4.5, depot: 1600, honoraires: 700, dpe: 'G' };
+  const r = B.analyserBail(l, lyon, enc, { revenus: 2000 }, ctx2);
+  proche(r.plafond.loyer, 672, 0.01); assert.equal(r.plafond.exact, true); assert.equal(r.bloquants, 4); assert.equal(r.preavis, 1); assert.equal(r.depotMax, 800);
+  proche(r.honorairesMax, (10.09 + 3.03) * 40, 0.01); proche(r.effort, 43, 0.01);
+  proche(B.plafondLegal(enc, { ...l, annee: null }).loyer, 720, 0.01);
+  proche(B.plafondLegal(enc, { ...l, annee: null, meuble: true }).loyer, 816, 0.01);
+  assert.equal(B.plafondLegal(null, l), null);
+  assert.equal(B.analyserBail({ ...l, dpe: 'C', depot: null, honoraires: null, loyer: 640 }, { ...lyon, tendue: 0 }, null, {}, ctx2).preavis, 3);
+});

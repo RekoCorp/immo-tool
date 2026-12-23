@@ -12,9 +12,39 @@
 | Taux de l'État à 10 ans | OCDE | mensuel |
 | Revenus, ménages, durée des prêts, nombre de ventes | IGEDD | mensuel ou annuel |
 | Taux d'usure | Banque de France | trimestriel, saisi à la main |
+| Taux à 10 ans des États de la zone euro | BCE, copie DBnomics | chaque jour ouvré |
 | Loyers | Carte des loyers, ANIL | annuel |
+| Loyers plafonds légaux | arrêtés préfectoraux, compilés en données ouvertes par Logio | à chaque arrêté |
+| Zones tendues, indice de référence des loyers | ministère de la Transition écologique, INSEE | annuel, trimestriel |
 | Logements vacants, zonage ABC, taxe foncière | data.gouv.fr, DGFiP | annuel |
 | Adresse, risques, DPE | IGN, Géorisques, ADEME | en direct, depuis le navigateur |
+
+## Le bon moment, ville par ville
+
+Pour chaque ville suivie, l'outil calcule un **prix à viser** et le compare au prix médian constaté.
+
+- **Pour y vivre** : le prix où acheter bat la location du même bien au bout de 8 ans, réglable. Le calcul compte
+  frais d'achat et de revente, crédit, copropriété non payée par un locataire, taxe foncière et entretien. Il suppose
+  10 % d'apport, des prix et des loyers à +1 % par an, et une épargne placée à 2,5 %.
+- **Pour louer** : le prix où le loyer couvre crédit, charges et impôts, dans le meilleur régime fiscal, à 30 % d'imposition.
+- **Garage** : le prix où il rapporte 6 % net. Aucune source publique ne donne le loyer des garages : vous le relevez.
+
+| Écart entre le prix constaté et le prix à viser | Avis |
+|---|---|
+| déjà en dessous | C'est le moment |
+| moins de 10 % à gagner | Oui, en négociant |
+| de 10 à 25 % | Seulement une bonne affaire |
+| plus de 25 % | Pas maintenant |
+
+La courbe refait ce calcul à chaque trimestre, avec le taux de l'époque et le loyer actuel ramené au passé par l'indice officiel.
+Changer une hypothèse déplace le prix à viser : c'est un repère pour décider, pas une valeur exacte.
+
+## Une location pour se loger
+
+Le loyer charges comprises est comparé au loyer d'annonce de la ville, majoré de 10 % pour un meublé. Là où un arrêté
+existe, l'adresse donne le quartier, puis le plafond légal selon les pièces, l'époque et le meublé. Sans année de
+construction, le plafond le plus élevé est retenu : un dépassement signalé est alors certain. Le dépôt de garantie et les
+honoraires sont comparés à leurs maximums légaux. Seul l'arrêté préfectoral fait foi.
 
 ## Le feu vert personnel
 
@@ -61,4 +91,6 @@ c'est un indice, pas une prévision.
 - Les ventes sont publiées avec plusieurs mois de retard, les taux avec environ deux mois.
 - Les loyers sont des estimations tirées d'annonces, parfois calculées sur plusieurs communes.
 - Avant 2021, le prix moyen au m² est reconstitué à partir des indices.
+- L'État classe les garages vendus seuls en « dépendances », avec quelques caves : le prix médian peut être tiré vers le bas.
+- Le loyer de référence est une moyenne de ville : il ignore le quartier et l'état.
 - Les aides (prêt à taux zéro, Action Logement, aides locales) sont signalées, pas calculées.

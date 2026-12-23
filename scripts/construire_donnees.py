@@ -45,10 +45,14 @@ OCDE = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMAR
         "FRA.M.IRLT.PA.....?startPeriod=1960-01&format=csvfile")
 IGEDD = "https://www.igedd.developpement-durable.gouv.fr/"
 VENTES_12 = "https://www.cgedd.fr/nombre-vente-maison-appartement-ancien.xls"
+IRL = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001515333?startPeriod=2008-Q1"
+ENCADREMENT = "https://raw.githubusercontent.com/barany852/encadrement-loyers-open/main/data/"
 USURE = "https://www.banque-france.fr/fr/publications-et-statistiques/statistiques/taux-dusure-{a}-q{t}"
 
 # Bornes larges : elles écartent les erreurs de saisie, pas les biens atypiques.
 PM2_MIN, PM2_MAX = 200, 30000
+GARAGE_MIN, GARAGE_MAX = 2000, 150000   # vente d'un garage ou d'un parking seul
+TYPES = ("app", "mai", "gar")
 MAX_VENTES = 6000          # par commune et par type, les plus récentes
 MIN_MOIS, MIN_TRIM, MIN_AN = 15, 8, 5   # ventes minimales pour publier une médiane
 VILLES_A_ARRONDISSEMENTS = ("75056", "69123", "13055")
@@ -143,6 +147,17 @@ def ventes_de(lignes):
             if t:
                 nature = (r["code_nature_culture"], r.get("code_nature_culture_speciale", ""))
                 terrain_par_parcelle[r["id_parcelle"]][nature] = t
+        if not logements:
+            # Garage, parking ou box vendu seul. DVF range aussi quelques caves sous « Dépendance » : on ne peut pas les distinguer.
+            lots = {(r["id_parcelle"], r["lot1_numero"]) for r in rangs if r["type_local"] == "Dépendance"}
+            p, r = nombre(next(iter(prix))), rangs[0]
+            if len(lots) != 1 or any(x["type_local"] not in ("Dépendance", "") or nombre(x["surface_terrain"]) for x in rangs) \
+                    or any((nombre(x["nombre_lots"]) or 0) > 1 for x in rangs) or not p or not GARAGE_MIN <= p <= GARAGE_MAX:
+                continue
+            lat, lon = nombre(r["latitude"]), nombre(r["longitude"])
+            # Surface fixée à 1 : « prix au m² » vaut alors prix du garage, et tous les calculs restent communs.
+            yield r["code_commune"], "gar", (r["date_mutation"], round(p), 1, 0, 0, round(lat, 5) if lat else None, round(lon, 5) if lon else None, sys.intern(r["adresse_nom_voie"].title()))
+            continue
         if len(logements) != 1:
             continue
         r = next(iter(logements.values()))
@@ -173,7 +188,7 @@ def signature_dvf() -> str:
 
 
 def charger_dvf(dossier: Path) -> tuple[dict, list[str]]:
-    ventes: dict = defaultdict(lambda: {"app": [], "mai": []})
+    ventes: dict = defaultdict(lambda: {t: [] for t in TYPES})
     total, annees = 0, set()
     dossier.mkdir(parents=True, exist_ok=True)
     for r in fichiers_dvf():
@@ -189,7 +204,7 @@ def charger_dvf(dossier: Path) -> tuple[dict, list[str]]:
                 if ville:
                     ventes[ville][type_].append(v)
                 annees.add(v[0][:4])
-                n += 1
+                n += type_ != "gar"
         total += n
         print(f"  {r['title']} : {n:,} ventes retenues", flush=True)
     mini = int(os.environ.get("IMMO_MIN_VENTES", 3_000_000))
@@ -436,6 +451,69 @@ def source_etalab() -> dict:
     return {"date": r["last_modified"][:10], "v": out}
 
 
+def source_tlv() -> dict:
+    """Communes en zone tendue : préavis d'un mois et honoraires d'agence plafonnés plus haut."""
+    r = next(r for r in ressources("657c88da2947e13be0597058") if r["format"] == "csv")
+    ls = lignes_csv(lire(r["url"]))
+    code = next(c for c in ls[0] if c.startswith("CODGEO"))
+    zone = [c for c in ls[0] if "TLV" in c][-1]           # la dernière colonne est le décret le plus récent
+    v = sorted(l[code].zfill(5) for l in ls if l[zone].strip().startswith("1"))
+    if not 800 < len(v) < 4000 or "69123" not in v and "69381" not in v:
+        raise RuntimeError(f"zones tendues : {len(v)} communes, format modifié ?")
+    return {"date": r["last_modified"][:10], "v": v}
+
+
+def source_irl() -> dict:
+    obs = sorted([m[0].replace("Q", "T"), float(m[1])] for m in re.findall(r'TIME_PERIOD="(\d{4}-Q\d)"[^>]*?OBS_VALUE="([\d.]+)"', lire(IRL).decode()))
+    if len(obs) < 20 or not 100 < obs[-1][1] < 250:
+        raise RuntimeError("indice des loyers illisible")
+    return {"date": obs[-1][0], "v": obs}
+
+
+def source_jour() -> dict:
+    """Taux à 10 ans des États de la zone euro, publié chaque jour ouvré : il annonce la direction des crédits."""
+    obs = bce("B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y", "YC")[-400:]
+    if not -2 < obs[-1][1] < 15:
+        raise RuntimeError("taux quotidien invalide")
+    return {"date": obs[-1][0], "v": [[d, round(v, 2)] for d, v in obs]}
+
+
+EPOQUES = {"<1946": (0, 1945), "1946-1970": (1946, 1970), "1971-1990": (1971, 1990), ">1990": (1991, 9999), "1991-2005": (1991, 2005), ">2005": (2006, 9999)}
+
+
+def source_encadrement() -> dict:
+    """Loyers plafonds légaux, par quartier et par date. Compilation ouverte des arrêtés préfectoraux."""
+    j = dt.date.today().isoformat()
+    grilles: dict = defaultdict(dict)
+    dates: dict = {}
+    for l in csv.DictReader(io.StringIO(lire(ENCADREMENT + "baremes.csv").decode("utf-8-sig"))):
+        if l["valid_from"] > j or (l["valid_to"] and l["valid_to"] < j) or l["epoch"] not in EPOQUES:
+            continue
+        med, maj = nombre(l["ref_median"]), nombre(l["ref_majore"])
+        # Le plafond vaut par la loi le loyer de référence plus 20 %.
+        if not med or not maj or not 4 < med < 70 or abs(maj / med - 1.2) > 0.02:
+            raise RuntimeError(f"loyer de référence incohérent : {l['commune']} {med} {maj}")
+        c = (l["insee_code"], l["secteur_id"])
+        cle = f"{l['rooms']}|{EPOQUES[l['epoch']][0]}|{int(l['furnished'] == 'true')}|{ {'maison': 'mai', 'appartement': 'app'}.get(l['dwelling_type'], '')}"
+        grilles[c][cle] = [med, maj]
+        dates[c] = l["valid_to"]
+    out: dict = defaultdict(lambda: {"grilles": [], "zones": []})
+    for f in json.loads(lire(ENCADREMENT + "zones.geojson"))["features"]:
+        q, geo = f["properties"], f["geometry"]
+        g = grilles.get((q["insee_code"], str(q["secteur_id"])))
+        if not g:
+            continue
+        o = out[q["insee_code"]]
+        if g not in o["grilles"]:
+            o["grilles"].append(g)
+        polys = geo["coordinates"] if geo["type"] == "MultiPolygon" else [geo["coordinates"]]
+        o["zones"].append({"nom": q["label"].replace(" — ", ", "), "fin": dates[(q["insee_code"], str(q["secteur_id"]))] or None, "g": o["grilles"].index(g),
+                           "p": [[[round(x, 5), round(y, 5)] for x, y, *_ in p[0]] for p in polys]})
+    if sum(k.startswith("6938") for k in out) != 9:
+        raise RuntimeError("encadrement des loyers : Lyon incomplet")
+    return {"date": max(d for d in dates.values() if d), "v": out}
+
+
 def source_usure() -> dict:
     j = dt.date.today()
     a, t = j.year, (j.month + 2) // 3
@@ -464,6 +542,10 @@ SECONDAIRES = {
     "zonage": (source_zonage, "Zonage ABC, tension du logement", "https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-abc"),
     "fiscalite": (source_fiscalite, "Taux de taxe foncière (DGFiP)", "https://data.economie.gouv.fr/explore/dataset/fiscalite-locale-des-particuliers/"),
     "etalab": (source_etalab, "Statistiques DVF officielles (Etalab), contrôle de nos médianes", "https://www.data.gouv.fr/datasets/statistiques-dvf"),
+    "encadrement": (source_encadrement, "Loyers plafonds légaux par quartier (arrêtés préfectoraux compilés en données ouvertes par Logio)", "https://github.com/barany852/encadrement-loyers-open"),
+    "tlv": (source_tlv, "Communes en zone tendue (ministère de la Transition écologique)", "https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-tlv-1"),
+    "irl": (source_irl, "Indice de référence des loyers (INSEE)", "https://www.insee.fr/fr/statistiques/serie/001515333"),
+    "jour": (source_jour, "Taux à 10 ans des États de la zone euro, chaque jour (BCE)", "https://data.ecb.europa.eu/data/datasets/YC"),
     "indices": (source_indices, "Indices Notaires-INSEE des prix des logements anciens", "https://www.insee.fr/fr/statistiques/serie/010567059"),
     "taux": (source_taux, "Taux moyen des nouveaux crédits immobiliers, hors renégociations (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
     "production": (source_production, "Montant des nouveaux crédits immobiliers (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
@@ -571,7 +653,8 @@ def controles(ventes: dict, sec: dict) -> list[dict]:
 
 COLONNES = ["code", "nom", "dep", "cp", "pop", "lat", "lon",
             "pa", "na", "npa", "e1a", "e5a", "pm", "nm", "npm", "e1m", "e5m",
-            "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone", "ca", "cm"]
+            "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone", "ca", "cm",
+            "pg", "ng", "npg", "e1g", "e5g", "tendue", "enc"]
 
 
 def ecart_etalab(vs: list, officiel, i: int):
@@ -593,19 +676,19 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
 
     if sortie.exists():
         shutil.rmtree(sortie)
-    lignes, par_dep = [], defaultdict(lambda: {"app": [], "mai": []})
-    national = {"app": [], "mai": []}
+    lignes, par_dep = [], defaultdict(lambda: {t: [] for t in TYPES})
+    national, tendues = {t: [] for t in TYPES}, set(sec["tlv"])
     for c in communes:
         code, dep = c["code"], c.get("codeDepartement") or c["code"][:2]
         parent = arrondissement_vers_ville(code)
         ville = code in VILLES_A_ARRONDISSEMENTS
-        vs = ventes.get(code, {"app": [], "mai": []})
-        for t in ("app", "mai"):
+        vs = ventes.get(code, {t: [] for t in TYPES})
+        for t in TYPES:
             vs[t].sort(key=lambda v: v[0])
             if not ville:
                 par_dep[dep][t].extend(vs[t])
                 national[t].extend(vs[t])
-        ra, rm = resume(vs["app"], fin), resume(vs["mai"], fin)
+        ra, rm, rg = (resume(vs[t], fin) for t in TYPES)
         lo = sec["loyers"].get(code) or sec["loyers"].get(parent) or {}
         if not lo and ville:
             arr = [v for k, v in sec["loyers"].items() if arrondissement_vers_ville(k) == code]
@@ -622,19 +705,23 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
                        ra["pm2"], ra["n"], ra["np"], ra["e1"], ra["e5"], rm["pm2"], rm["n"], rm["np"], rm["e1"], rm["e5"],
                        lo.get("a"), lo.get("p"), lo.get("g"), lo.get("m"), lo.get("f"),
                        vac, prend("fiscalite"), prend("zonage"),
-                       ecart_etalab(vs["app"], sec["etalab"].get(code), 0), ecart_etalab(vs["mai"], sec["etalab"].get(code), 2)])
-        if vs["app"] or vs["mai"]:
-            ecrire(sortie / "communes" / f"{code}.json", {t: series(vs[t]) for t in ("app", "mai")})
+                       ecart_etalab(vs["app"], sec["etalab"].get(code), 0), ecart_etalab(vs["mai"], sec["etalab"].get(code), 2),
+                       rg["pm2"], rg["n"], rg["np"], rg["e1"], rg["e5"], int(code in tendues or parent in tendues or (ville and any(arrondissement_vers_ville(x) == code for x in tendues))),
+                       int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"])))])
+        if any(vs.values()):
+            ecrire(sortie / "communes" / f"{code}.json", {t: series(vs[t]) for t in TYPES})
             if not ville:
-                ecrire(sortie / "ventes" / f"{code}.json", {t: vs[t][-MAX_VENTES:] for t in ("app", "mai")})
+                ecrire(sortie / "ventes" / f"{code}.json", {t: vs[t][-MAX_VENTES:] for t in TYPES})
     for dep, vs in par_dep.items():
         ecrire(sortie / "departements" / f"{dep}.json",
                {t: {**series(vs[t]), "resume": resume(vs[t], fin)} for t in ("app", "mai")})
+    for code, e in sec["encadrement"].items():
+        ecrire(sortie / "encadrement" / f"{code}.json", e)
     ecrire(sortie / "communes.json", {"colonnes": COLONNES, "lignes": lignes})
     statut.insert(0, {"cle": "dvf", "nom": "Ventes réelles enregistrées par l'État (DVF)", "url": "https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees",
                       "date": fin, "recupere": dt.date.today().isoformat(), "etat": "ok"})
     d1 = moins_mois(fin, 12)
-    recents = [v for t in national.values() for v in t if v[0] > d1]
+    recents = [v for t in ("app", "mai") for v in national[t] if v[0] > d1]
     prix_moyen = statistics.fmean(v[1] / v[2] for v in recents)
     marche = {"prix": historique_m2(prix_moyen, sorted({trimestre(v[0]) for v in recents}), sec["indices"]["FM"]["ensemble"], sec["bri"]),
               "prixMoyen": round(prix_moyen), "etat": [o for o in sec["etat"]["serie"] if o[0] >= "1970"],
@@ -643,8 +730,8 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
     fm = sec["indices"].pop("FM")
     meta = {"genere": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "dvfAnnees": annees, "dvfFin": fin,
             "dvfDebut": min(v[0] for t in national.values() for v in t), "controles": verifs, "prixMoyen": round(prix_moyen),
-            "nbVentes": sum(map(len, national.values())), "sources": statut,
-            "indices": fm, "indicesLocaux": sec["indices"], "taux": sec["taux"]["serie"], "usure": sec["usure"],
+            "nbVentes": len(national["app"]) + len(national["mai"]), "nbGarages": len(national["gar"]), "sources": statut,
+            "indices": fm, "indicesLocaux": sec["indices"], "taux": sec["taux"]["serie"], "usure": sec["usure"], "irl": sec["irl"], "jour": sec["jour"],
             "france": {t: {**series(national[t]), "resume": resume(national[t], fin)} for t in ("app", "mai")}}
     ecrire(sortie / "meta.json", meta)
     print(f"Terminé : {len(lignes):,} communes, {meta['nbVentes']:,} ventes, jusqu'au {fin}", flush=True)

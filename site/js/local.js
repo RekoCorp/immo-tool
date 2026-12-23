@@ -1,0 +1,90 @@
+// Le bon moment, ville par ville : à quel prix acheter devient-il intéressant ? Pur : testé sans navigateur.
+import { fraisAcquisition, prixMax } from './finance.js';
+import { comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation } from './analyse.js';
+
+export const SUIVIES = ['21231', '69123'];
+export const USAGES = [
+  { cle: 'vivre-app', nom: 'Appartement pour y vivre', type: 'app', but: 'habiter', surface: 60 },
+  { cle: 'vivre-mai', nom: 'Maison pour y vivre', type: 'mai', but: 'habiter', surface: 90 },
+  { cle: 'louer-app', nom: 'Appartement à mettre en location', type: 'app', but: 'louer', surface: 45 },
+  { cle: 'garage', nom: 'Garage ou parking', type: 'gar', but: 'louer', surface: 1 },
+];
+/** Années au bout desquelles acheter doit battre la location : au-delà, on n'est pas sûr de rester. */
+export const HORIZON = 8;
+export const GARAGE = { cible: 6, charges: 100, vacance: 5 };
+
+export const AVIS = {
+  oui: { titre: "C'est le moment", texte: 'Au prix courant, acheter est déjà gagnant.' },
+  nego: { titre: 'Oui, en négociant', texte: 'Il manque moins de 10 % : une bonne négociation suffit.' },
+  affaire: { titre: 'Seulement une bonne affaire', texte: 'Il faut un prix de 10 à 25 % sous le marché : bien à rafraîchir, vente pressée, succession.' },
+  non: { titre: 'Pas maintenant', texte: 'Le prix courant est trop haut de plus de 25 %. Louez, épargnez, surveillez.' },
+};
+export const avisDe = (baisse) => baisse <= 0 ? 'oui' : baisse <= 10 ? 'nego' : baisse <= 25 ? 'affaire' : 'non';
+export const prixMedian = (c, type) => ({ app: c.pa, mai: c.pm, gar: c.pg })[type];
+
+const bascule = (prix, o, H, regles) => comparerLocation(prix, prix, H, financer(prix, o, H, regles)).bascule;
+
+/** Prix maximal pour qu'acheter soit intéressant. `fin.apport` vide : 10 % du prix testé. */
+export function seuil(commune, o, fin, { regles, meta }, horizon = HORIZON) {
+  const H = (p) => hypotheses({ ...o, prix: p, projet: o.but }, fin, commune, meta), q = { ...o, code: commune.code, projet: o.but };
+  if (!H(1).loyer) return null;
+  const ok = o.but === 'louer'
+    ? (p) => simulerLocation(p, q, H(p), regles).some((x) => x.valide && x.tresorerieAn1 >= 0 && x.tresorerieMois >= 0)
+    : (p) => { const b = bascule(p, q, H(p), regles); return b != null && b <= horizon; };
+  return prixMax(ok, 3e6);
+}
+
+const coutGarage = (prix, dep, regles) => prix + fraisAcquisition(prix, dep, {}, regles).total;
+/** Revenu annuel d'un garage après charges et taxe foncière (un mois de loyer à défaut), avant impôt. */
+const netGarage = (g) => g.loyer * 12 * (1 - (g.vacance ?? GARAGE.vacance) / 100) - (g.charges ?? GARAGE.charges) - (g.taxe ?? g.loyer);
+
+/** Loyer mensuel qu'un garage doit rapporter pour atteindre le rendement visé. */
+export function loyerGarage(prix, dep, regles, cible = GARAGE.cible) {
+  return (coutGarage(prix, dep, regles) * cible / 100 + GARAGE.charges) / (12 * (1 - GARAGE.vacance / 100) - 1);
+}
+export function analyserGarage(g, dep, regles, tmi = 30) {
+  const cible = g.cible ?? GARAGE.cible, cout = coutGarage(g.prix, dep, regles), net = netGarage(g), impot = g.loyer * 12 * (1 - (g.vacance ?? GARAGE.vacance) / 100) * (1 - regles.fiscalite.microFoncier.abattement / 100) * (tmi + regles.fiscalite.psFoncier) / 100;
+  return { cout, frais: cout - g.prix, net, impot, rendement: 100 * net / cout, apresImpot: 100 * (net - impot) / cout, cible, plafond: net > 0 ? prixMax((p) => 100 * net / coutGarage(p, dep, regles) >= cible, 5e5) : 0 };
+}
+
+/** La réponse pour une ville et un usage. */
+export function occasion(commune, usage, fin, ctx, { loyerGar, horizon } = {}) {
+  const pm2 = prixMedian(commune, usage.type), dep = departement(commune.code);
+  if (!pm2) return null;
+  if (usage.type === 'gar') {
+    const r = { pm2, prix: pm2, loyerCible: loyerGarage(pm2, dep, ctx.regles) };
+    if (loyerGar > 0) { r.seuil = analyserGarage({ prix: pm2, loyer: loyerGar }, dep, ctx.regles).plafond; r.baisse = 100 * (1 - r.seuil / pm2); r.avis = avisDe(r.baisse); }
+    return r;
+  }
+  const s = seuil(commune, usage, fin, ctx, horizon);
+  if (s == null) return null;
+  const prix = pm2 * usage.surface, H = hypotheses({ ...usage, prix, projet: usage.but }, fin, commune, ctx.meta), baisse = 100 * (1 - s / prix);
+  return { pm2, prix, seuil: s, seuilM2: s / usage.surface, baisse, avis: avisDe(baisse), loyer: H.loyer, mens: financer(prix, { ...usage, code: commune.code }, H, ctx.regles).pret.total, H };
+}
+
+/** Trimestre par trimestre : prix constaté et prix où acheter devenait intéressant, au taux et au loyer de l'époque. */
+export function evolution(commune, usage, serie, fin, ctx, horizon) {
+  const irl = new Map(ctx.meta.irl ?? []), dernier = ctx.meta.irl?.at(-1)?.[1], base = loyerM2(commune, usage.type);
+  if (!serie?.length || !base) return null;
+  const taux = new Map();
+  for (const [m, t] of ctx.meta.taux) { const q = `${m.slice(0, 4)}-T${Math.ceil(+m.slice(5) / 3)}`; (taux.get(q) ?? taux.set(q, []).get(q)).push(t); }
+  const l = [];
+  for (const [q, pm2] of serie) {
+    const t = taux.get(q); if (!t) continue;
+    const loyer = base * 0.9 * usage.surface * (dernier && irl.has(q) ? irl.get(q) / dernier : 1);
+    const s = seuil(commune, { ...usage, loyer }, { ...fin, taux: t.reduce((a, b) => a + b, 0) / t.length }, ctx, horizon);
+    l.push([q, pm2, Math.round(s / usage.surface)]);
+  }
+  return l;
+}
+
+/** Direction du crédit : taux quotidien des États de la zone euro, sur environ trois mois. */
+export function tendanceTaux(jour) {
+  if (!jour || jour.length < 70) return null;
+  const a = jour.at(-1), b = jour.at(-64), d = a[1] - b[1];
+  return { date: a[0], taux: a[1], d, sens: d >= 0.15 ? -1 : d <= -0.15 ? 1 : 0 };
+}
+export function tendanceCredit(taux) {
+  const a = taux.at(-1), d = a[1] - taux.at(-7)[1];
+  return { date: a[0], taux: a[1], d, sens: d >= 0.1 ? -1 : d <= -0.1 ? 1 : 0 };
+}

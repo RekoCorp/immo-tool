@@ -5,28 +5,29 @@ Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jus
 **Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
 Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
-Les données publiques se rafraîchissent seules chaque mardi. Vos saisies restent dans votre navigateur.
+Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans votre navigateur.
 
 ## Ce que fait l'outil
 
 | Page | Questions auxquelles elle répond |
 |---|---|
-| Marché | Mon projet passe-t-il ? La banque suivra-t-elle ? Sinon, quels leviers, quelles villes voisines ? Le marché devient-il intéressant ? |
-| Offre | Cette annonce est-elle au bon prix ? Quel est mon plafond ? Quelle première offre ? Quels points bloquent ? |
+| Marché | Est-ce le bon moment dans mes villes ? À quel prix acheter devient-il gagnant ? Mon projet passe-t-il ? |
+| Offre | Acheter un logement, acheter un garage, louer pour moi : est-ce le bon prix, et quels pièges ? |
 | Villes | Où acheter ? Comment évoluent les prix et les loyers ? |
 | Prêt | Mon taux est-il bon ? Quelle banque est la moins chère ? Que demander aux autres ? |
-| Parcours | Que vérifier, dans quel ordre, avec quelles échéances ? |
+| Parcours | Acheter ou louer : que vérifier, dans quel ordre, avec quelles échéances ? |
 
 ## Commencer
 
-1. Sur la page Marché, remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
-2. Feu vert : reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre.
-3. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
-4. Dès le premier devis, comparez les banques dans la page Prêt.
+1. Sur la page Marché, choisissez vos villes. Dijon et Lyon sont suivies par défaut. Notez leurs prix à viser.
+2. Remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
+3. Feu vert : reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre.
+4. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
+5. Dès le premier devis, comparez les banques dans la page Prêt.
 
 ## Être prévenu
 
-Un score national de 0 à 100 est recalculé à chaque collecte. S'il change de niveau, le ticket
+L'avis d'achat de Dijon et de Lyon et le score national sont recalculés chaque nuit. Si l'un change de niveau, le ticket
 « Veille immobilière » reçoit un message, et GitHub envoie un e-mail à ceux qui le suivent.
 
 ## Documentation

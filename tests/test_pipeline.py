@@ -48,6 +48,21 @@ class Ventes(unittest.TestCase):
         self.assertEqual(self.v(L(**{**APP, "valeur_fonciere": "1"})), [])
 
 
+class Garages(unittest.TestCase):
+    def v(self, *l):
+        return list(P.ventes_de(l))
+
+    def test_garage_seul(self):
+        r = self.v(L(type_local="Dépendance", lot1_numero="12", valeur_fonciere="15000"))
+        self.assertEqual((r[0][1], r[0][2][1], r[0][2][2]), ("gar", 15000, 1))
+
+    def test_deux_garages_ou_prix_absurde_ecartes(self):
+        g = dict(type_local="Dépendance", valeur_fonciere="15000")
+        self.assertEqual(self.v(L(**g, lot1_numero="1"), L(**g, lot1_numero="2")), [])
+        self.assertEqual(self.v(L(**{**g, "valeur_fonciere": "100"}, lot1_numero="1")), [])
+        self.assertEqual(self.v(L(**g, lot1_numero="1", nombre_lots="3")), [])
+
+
 class Pipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

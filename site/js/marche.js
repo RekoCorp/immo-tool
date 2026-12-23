@@ -1,5 +1,6 @@
 import { h, eur, nb, pct, evo, periode, memoire, champ, choix, coche, liste, suggestions, table, montants, externe } from './ui.js';
-import { D, chercherCommune, marche } from './donnees.js';
+import { D, chercherCommune, marche, serieCommune } from './donnees.js';
+import { AVIS, GARAGE, SUIVIES, USAGES, evolution, occasion, tendanceCredit, tendanceTaux } from './local.js';
 import { fin, preparerOffre, TMI } from './offre.js';
 import { evaluer, histoire, ouCaPasse } from './projet.js';
 import { indicateurs, surfaceFinancable, prixSurRevenu, baisseEquivalente, scoreHistorique, epreuve, niveau } from './moment.js';
@@ -8,11 +9,6 @@ import { courbe, jauge } from './graphiques.js';
 const pts = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} point`;
 const TEXTES = {
   prix: (i) => [evo(i.v), i.sens > 0 ? 'Les prix baissent : vous pouvez négocier.' : i.sens < 0 ? 'Les prix montent : les vendeurs cèdent moins.' : 'Les prix sont presque stables.'],
-  ventes: (i) => [evo(i.v), `${nb(i.n * 1000)} logements anciens vendus en 12 mois. ${i.sens > 0 ? 'Moins de concurrence entre acheteurs.' : i.sens < 0 ? 'Le marché est très actif : les bons biens partent vite.' : "L'activité est stable."}`],
-  taux: (i) => [pts(i.v), `Taux moyen de ${pct(i.niveau, 2)}, hors assurance. ${i.sens < 0 ? 'Attendre coûte plus cher en crédit.' : i.sens > 0 ? 'Le crédit devient plus accessible.' : 'Le crédit est stable.'}`],
-  pression: (i) => [pts(i.v), `L'État emprunte à ${pct(i.etat, 2)} sur 10 ans, les ménages à ${pct(i.credit, 2)}. ${i.sens < 0 ? "Quand l'État emprunte plus cher que les ménages, les banques finissent en général par relever leurs taux." : i.sens > 0 ? 'Les banques ont de la marge pour baisser leurs taux.' : 'Écart habituel.'}`],
-  surface: (i) => [`${nb(i.m2)} m²`, `Ce qu'un ménage moyen finance sans apport, avec 35 % de son revenu. La moyenne depuis 2000 est de ${nb(i.moyenne)} m².`],
-  revenu: (i) => [`× ${i.v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`, `Les logements coûtent ${i.v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} fois plus, par rapport aux revenus, qu'en moyenne entre 1965 et 2000. ${i.sens < 0 ? 'Le niveau reste élevé.' : ''}`],
 };
 
 const P = { but: 'habiter', type: 'app', ...memoire.lire('projet', {}) };
@@ -20,14 +16,81 @@ const taux2 = (x) => pct(x, 2);
 const duree = (mois) => { const a = Math.floor(mois / 12), m = mois % 12; return [a && `${a} an${a > 1 ? 's' : ''}`, m && `${m} mois`].filter(Boolean).join(' et '); };
 const dansMois = (n) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); };
 
+const S = { villes: [...SUIVIES], horizon: '8', ...memoire.lire('suivies', {}) };
+S.garages ??= {};
+const APPORT = () => ({ apport: undefined, taux: fin.taux, annees: fin.annees, tmi: fin.tmi });   // le seuil d'une ville ne dépend pas de votre épargne
+const COULEUR = { oui: 'vert', nego: 'vert', affaire: 'orange', non: 'neutre' };
+
+/** Première partie : est-ce le moment, dans les villes que je suis ? */
+function villesSuivies() {
+  const boite = h('div', { class: 'resultats' }), ctx = { regles: D.regles, meta: D.meta }, vue = { usage: 'vivre-app' };
+  const garder = () => memoire.ecrire('suivies', S);
+  const dessiner = () => {
+    const horizon = +S.horizon, l = S.villes.map((code) => D.parCode.get(code)).filter(Boolean).map((c) => ({ c, r: USAGES.map((u) => ({ u, o: occasion(c, u, APPORT(), ctx, { loyerGar: S.garages[c.code], horizon }) })) }));
+    const bons = l.flatMap(({ c, r }) => r.filter((x) => ['oui', 'nego'].includes(x.o?.avis)).map((x) => `${x.u.nom.toLowerCase()} à ${c.nom}`)), affaires = l.flatMap(({ c, r }) => r.filter((x) => x.o?.avis === 'affaire').map((x) => `${x.u.nom.toLowerCase()} à ${c.nom}`));
+    const synthese = bons.length ? { t: 'Oui, sur certains biens', x: `Le bon prix est atteint ou négociable : ${bons.join(', ')}.`, f: 'vert' } : affaires.length ? { t: 'Seulement une bonne affaire', x: `Au prix courant, louer reste plus malin. Sous le prix à viser, l'achat devient gagnant pour : ${affaires.join(', ')}.`, f: 'orange' } : l.length ? { t: 'Pas maintenant', x: 'Au prix courant, louer coûte nettement moins cher. Gardez vos prix à viser : ils disent quand agir.', f: 'neutre' } : { t: 'Ajoutez une ville', x: 'Choisissez les villes à surveiller.', f: 'neutre' };
+    boite.replaceChildren(
+      h('section', { class: `verdict feu ${synthese.f}` }, h('h2', { class: 'titre-verdict' }, synthese.t), h('p', {}, synthese.x)),
+      h('div', { class: 'grille2' }, l.map(({ c, r }) => ville(c, r))),
+      reglages(), graphique(l.map((x) => x.c)));
+  };
+  const ville = (c, r) => {
+    const v = r[0].o, g = r[3].o;
+    return h('section', { class: 'bloc ville' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)),
+      h('ul', { class: 'avis' }, r.filter((x) => x.o && x.u.type !== 'gar').map(({ u, o }) => h('li', { class: COULEUR[o.avis] }, h('strong', {}, u.nom), h('b', {}, AVIS[o.avis].titre), h('span', {}, `${eur(o.pm2)}/m² constaté. `, o.baisse > 0 ? h('em', {}, `À viser : ${eur(Math.floor(o.seuilM2 / 10) * 10)}/m² ou moins`) : h('em', {}, 'Déjà sous le prix à viser'), o.baisse > 0 && ` (${pct(-o.baisse, 0).replace('-', '−')})`))),
+        g && h('li', { class: COULEUR[g.avis] ?? 'neutre' }, h('strong', {}, 'Garage ou parking'), h('b', {}, g.avis ? AVIS[g.avis].titre : 'Dépend du loyer'), h('span', {}, `${eur(g.pm2)} en médiane. `, g.avis ? h('em', {}, `À viser : ${eur(Math.floor(g.seuil / 100) * 100)} ou moins`) : h('em', {}, `Il doit se louer ${eur(g.loyerCible)} par mois pour rapporter ${GARAGE.cible} % net`)))),
+      v && h('p', { class: 'doux' }, `Pour ${USAGES[0].surface} m² : louer coûte environ ${eur(v.loyer / 0.9)} par mois, charges comprises. Acheter coûte ${eur(v.mens)} de crédit, plus ${eur((v.H.copro + v.H.taxeFonciere) / 12)} de charges et taxe foncière.`),
+      h('p', { class: 'doux' }, `Appartements : ${evo(c.e1a)} sur un an, ${nb(c.na)} ventes${c.npa ? ` contre ${nb(c.npa)}` : ''}. Maisons : ${evo(c.e1m)}.`),
+      h('button', { type: 'button', class: 'lien', onclick: () => { S.villes = S.villes.filter((x) => x !== c.code); garder(); dessiner(); } }, `Ne plus suivre ${c.nom}`));
+  };
+  const reglages = () => {
+    let t; const change = () => { garder(); clearTimeout(t); t = setTimeout(dessiner, 900); };
+    return h('details', {}, h('summary', {}, 'Villes suivies et réglages'), h('div', { class: 'champs' },
+      suggestions('Suivre une autre ville', '', async (q) => chercherCommune(q), (x) => { if (x && !S.villes.includes(x.code)) { S.villes = [...S.villes, x.code].slice(-4); garder(); dessiner(); } }, { exemple: 'Nom ou code postal' }),
+      choix(S, 'horizon', 'Je compte rester', [['5', '5 ans'], ['8', '8 ans'], ['12', '12 ans'], ['20', '20 ans']], () => { garder(); dessiner(); }),
+      S.villes.map((code) => D.parCode.get(code)).filter((c) => c?.pg).map((c) => champ(S.garages, c.code, `Loyer d'un garage à ${c.nom}`, { unite: '€/mois', aide: 'relevé sur 5 annonces' }, change))),
+      h('p', { class: 'doux' }, `« À viser » pour y vivre : prix où acheter bat la location au bout de ${S.horizon} ans, frais et revente compris, avec 10 % d'apport, des prix et des loyers à +1 % par an, une épargne placée à 2,5 %. Pour louer : prix où le loyer couvre crédit, charges et impôts. Aucune source publique ne donne le loyer des garages : c'est à vous de le relever.`));
+  };
+  const graphique = (villes) => {
+    const zone = h('div'), sec = h('section', {}, h('h2', {}, 'La courbe à surveiller'), h('p', {}, 'Quand le prix constaté passe sous le prix à viser, c’est le moment d’acheter.'), choix(vue, 'usage', 'Type de bien', USAGES.filter((u) => u.type !== 'gar').map((u) => [u.cle, u.cle === 'vivre-app' ? 'Appartement' : u.cle === 'vivre-mai' ? 'Maison' : 'À louer']), () => tracer()), zone);
+    const tracer = async () => {
+      const u = USAGES.find((x) => x.cle === vue.usage), series = await Promise.all(villes.map((c) => serieCommune(c.code).catch(() => null)));
+      zone.replaceChildren(h('div', { class: 'grille2' }, villes.map((c, i) => {
+        const e = evolution(c, u, series[i]?.[u.type]?.t, APPORT(), ctx, +S.horizon);
+        return h('div', {}, h('h3', {}, c.nom), e?.length > 1 ? courbe([{ nom: 'Prix constaté', classe: 'bleu', points: e.map((x) => [x[0], x[1]]) }, { nom: 'Prix à viser', classe: 'orange', points: e.map((x) => [x[0], x[2]]) }], { titre: `Prix constaté et prix à viser à ${c.nom}`, format: (x) => `${nb(x)} €`, zero: true }) : h('p', { class: 'doux' }, 'Pas assez de ventes pour tracer une évolution fiable.'));
+      })), h('p', { class: 'doux' }, "Le prix à viser suit le taux moyen de chaque trimestre et le loyer actuel, ramené au passé avec l'indice officiel des loyers."));
+    };
+    tracer(); return sec;
+  };
+  dessiner();
+  return boite;
+}
+
+/** Deuxième partie : ce qui va faire bouger ces prix à viser. */
+function leNational(m) {
+  const h0 = scoreHistorique(D.meta, m), s = h0.at(-1), n = niveau(s.score), an = h0.at(-13), ep = epreuve(h0, m), c = tendanceCredit(D.meta.taux), j = tendanceTaux(D.meta.jour), suivi = noter(s);
+  const mot = (x) => x > 0 ? 'Pour vous' : x < 0 ? 'Contre vous' : 'Neutre', cl = (x) => x > 0 ? 'bon' : x < 0 ? 'attention' : 'neutre';
+  const ligne = (sens, t, x, d) => h('li', { class: cl(sens) }, h('b', {}, mot(sens)), h('div', {}, h('strong', {}, t), h('span', {}, x), h('small', {}, periode(d))));
+  const prix = indicateurs(D.meta, m).find((x) => x.cle === 'prix');
+  return h('section', {}, h('h2', {}, 'Ce qui va faire bouger les prix à viser'), h('ul', { class: 'signaux' },
+    ligne(c.sens, `Crédit : ${taux2(c.taux)}, ${pts(c.d)} en six mois`, c.sens < 0 ? "Le crédit se renchérit : le prix à viser baisse, soyez plus exigeant." : c.sens > 0 ? 'Le crédit baisse : le prix à viser remonte vers le marché.' : 'Le crédit est stable.', c.date),
+    j && ligne(j.sens, `Taux à venir : ${pts(j.d)} en trois mois`, j.sens < 0 ? 'Les États empruntent plus cher. Les banques suivent en général avec quelques mois de retard.' : j.sens > 0 ? 'Les États empruntent moins cher : les crédits devraient suivre.' : 'Pas de mouvement net à attendre du côté des crédits.', j.date),
+    ligne(prix.sens, `Prix en France : ${evo(prix.v)} sur un an`, TEXTES.prix(prix)[1], prix.date)),
+    h('details', {}, h('summary', {}, `Score national : ${s.score} sur 100, ${n.nom.toLowerCase()}`), jauge(s.score, n), h('p', {}, `${an ? `Il était de ${an.score} il y a un an. ` : ''}Il mesure le pouvoir d'achat immobilier d'un ménage moyen pour 60 %, la négociation pour 20 % et le crédit pour 20 %.`), suivi && h('p', { class: 'doux' }, suivi),
+      courbe([{ nom: 'Score', classe: 'bleu', points: h0.map((x) => [x.mois, x.score]) }], { titre: "Score d'opportunité national depuis 2000", format: (x) => nb(x), zero: true }),
+      ep.haut != null && ep.bas != null && h('p', { class: 'doux' }, `Depuis 2000, après un score de 60 ou plus, les prix ont évolué de ${evo(ep.haut)} en 5 ans en moyenne, inflation déduite. Après un score sous 40 : ${evo(ep.bas)}. C'est un indice fondé sur deux cycles, pas une garantie.`)));
+}
+
 export function vueMarche() {
-  const corps = h('div', { class: 'resultats', 'aria-live': 'polite' }, h('p', { class: 'attente' }, 'Chargement du marché…')), forme = h('form', { class: 'bloc', onsubmit: (e) => e.preventDefault() });
+  const corps = h('div', { class: 'resultats', 'aria-live': 'polite' }, ), forme = h('form', { class: 'bloc', onsubmit: (e) => e.preventDefault() });
   let m = null, t;
+  const national = h('div', { class: 'resultats' }, h('p', { class: 'attente' }, 'Chargement du marché national…'));
   const SANS = ['57', '67', '68', '976'], muette = () => { const c = P.code && D.parCode.get(P.code); return c && !(P.type === 'app' ? c.pa : c.pm); };
   const change = () => { memoire.ecrire('projet', P); memoire.ecrire('fin', fin); clearTimeout(t); t = setTimeout(() => m && montrer(corps, m), 300); };
   const dessiner = () => {
     const loc = P.but === 'louer';
-    forme.replaceChildren(      choix(P, 'but', 'Je veux', [['habiter', 'Y habiter'], ['louer', 'Louer']], () => { change(); dessiner(); }),
+    forme.replaceChildren(
+      choix(P, 'but', 'Je veux', [['habiter', 'Y habiter'], ['louer', 'Louer']], () => { change(); dessiner(); }),
       suggestions('Ville visée', P.nom, async (q) => chercherCommune(q), (x) => { P.code = x?.code ?? null; P.nom = x?.label ?? null; P.pm2 = null; change(); if (x) dessiner(); }, { exemple: 'Nom ou code postal' }),
       choix(P, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], () => { P.pm2 = null; change(); dessiner(); }),
       muette() ? champ(P, 'pm2', 'Prix au m² constaté', { unite: '€/m²', aide: SANS.includes(P.code.startsWith('97') ? P.code.slice(0, 3) : P.code.slice(0, 2)) ? "l'État ne publie pas les ventes ici : relevez-le sur 5 annonces, ou demandez à un notaire" : 'trop peu de ventes ici : relevez-le sur 5 annonces' }, change) : '',
@@ -41,8 +104,8 @@ export function vueMarche() {
   dessiner();
   // Projet déjà rempli sur téléphone : la réponse d'abord, le formulaire replié au-dessus.
   const pret0 = P.code && P.surface > 0 && matchMedia('(max-width: 59.99rem)').matches, repli = h('details', { class: 'repli', open: !pret0 }, h('summary', {}, pret0 ? `Modifier mon projet : ${P.nom}, ${nb(P.surface)} m²` : 'Mon projet'), forme);
-  marche().then((x) => { if (!x) throw new Error('absent'); m = x; montrer(corps, m); }).catch((e) => { console.error(e); corps.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
-  return [h('section', {}, h('h1', {}, "Est-ce le moment d'acheter ?")), h('div', { class: 'duo inverse' }, h('div', { class: 'colle' }, repli), corps)];
+  marche().then((x) => { if (!x) throw new Error('absent'); m = x; national.replaceChildren(leNational(m), historique(m)); montrer(corps, m); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
+  return [h('section', {}, h('h1', {}, 'Est-ce le bon moment ?')), villesSuivies(), h('section', { class: 'coupe' }, h('h2', { class: 'grand' }, 'Et pour mon projet ?')), h('div', { class: 'duo inverse' }, h('div', { class: 'colle' }, repli), corps), national];
 }
 
 /** La réponse en une phrase. Elle part du projet ; le marché national la nuance. */
@@ -91,44 +154,33 @@ const PLAN = {
   vert: ['Demander deux accords de principe cette semaine, et les comparer dans la page Prêt.', 'Passer chaque annonce dans la page Offre avant de la visiter.', 'Verrouiller votre prix plafond, puis visiter.'],
   orange: ['Mettre en place un virement automatique le jour du salaire.', 'Demander un accord de principe : il révèle ce que la banque accepte vraiment.', 'Visiter une ville de la liste « Où ça passe déjà ».'],
 };
-const ERREURS = [['Attendre le point le plus bas', "Il ne se voit qu'après coup. Un projet qui passe, à un prix juste, vaut mieux qu'un marché parfait."], ['Vider son épargne', "Gardez 3 à 6 mois de dépenses : la première panne arrive souvent la première année."], ['Regarder la mensualité, pas le total', 'Allonger le prêt allège le mois et alourdit la facture. Comparez toujours le coût complet.'], ['Tomber amoureux avant de compter', "Le plafond se fixe avant la visite. Un autre bien viendra."]];
 
 function montrer(corps, m) {
-  const h0 = scoreHistorique(D.meta, m), s = h0.at(-1), n = niveau(s.score), c = P.code && D.parCode.get(P.code), ctx = { regles: D.regles, meta: D.meta }, e = c ? evaluer(P, fin, c, ctx) : null, r = reponse(e, s, c), ep = epreuve(h0, m);
-  const voisines = e && e.cible != null && !e.passe ? ouCaPasse(P, fin, c, D.communes, ctx) : [], suivi = noter(s, e), an = h0.at(-13);
+  const h0 = scoreHistorique(D.meta, m), s = h0.at(-1), c = P.code && D.parCode.get(P.code), ctx = { regles: D.regles, meta: D.meta }, e = c ? evaluer(P, fin, c, ctx) : null, r = reponse(e, s, c);
+  const voisines = e && e.cible != null && !e.passe ? ouCaPasse(P, fin, c, D.communes, ctx) : [];
   const hist = e && !e.loc ? histoire(e, P.type, D.meta, D.regles) : null, plan = [...PLAN[!e || e.cible == null ? 'sans' : e.passe ? 'vert' : 'orange']];
   if (e?.passe === false && !voisines.length) plan[2] = 'Tester une autre ville ou une surface plus petite dans « Mon projet ».';
   corps.replaceChildren(...[
-    h('section', { class: `verdict feu ${r?.feu ?? 'neutre'}` }, h('h2', { class: 'titre-verdict' }, r?.titre ?? n.nom), h('p', {}, r?.texte ?? 'Voici le marché national. Remplissez « Mon projet » pour obtenir votre feu vert personnel.'),
+    h('section', { class: `verdict feu ${r?.feu ?? 'neutre'}` }, h('h2', { class: 'titre-verdict' }, r?.titre ?? 'Votre feu vert personnel'), h('p', {}, r?.texte ?? 'Indiquez une ville, une surface et votre budget pour obtenir votre feu vert.'),
       c && !e && h('p', { class: 'erreur' }, P.surface > 0 ? `Pas de prix public fiable pour ${P.type === 'app' ? 'les appartements' : 'les maisons'} à ${c.nom}. Saisissez le prix au m² constaté dans « Mon projet » : tout le reste se calcule.` : 'Indiquez la surface voulue.')),
     e && montants([[e.loc ? (e.cout > 0 ? 'À ajouter par mois' : 'Reste par mois') : 'Mensualité', eur(Math.abs(e.cout)), e.loc ? `vous acceptez d'ajouter ${eur(e.cible)}` : e.cible != null ? `${e.frein === 'banque' && !e.loc ? 'limite de la banque' : 'votre limite'} : ${eur(e.cible)}` : 'assurance comprise', 'phare'],
       e.complet != null && ['Budget logement réel', eur(e.complet), `${P.type === 'app' ? 'copropriété et taxe foncière estimées' : 'taxe foncière estimée'}, hors énergie`], ['Prix médian', eur(Math.round(e.prix / 500) * 500), `${nb(P.surface)} m² à ${eur(e.pm2)}/m²${P.pm2 > 0 ? ', votre saisie' : ''}`], ['Apport compté', eur(e.H.apport), fin.apport == null ? 'hypothèse : 10 % du prix. Saisissez le vôtre' : 'le vôtre'], ['Taux utilisé', taux2(e.H.taux), fin.taux ? 'votre devis' : `moyenne signée en ${periode(D.meta.taux.at(-1)[0])}`]]),
     e && reserves(e, c),
     leviers(e),
     voisines.length > 0 && h('section', {}, h('h2', {}, 'Où ça passe déjà'), h('p', { class: 'doux' }, `Même projet, même budget, à moins de 40 km de ${c.nom}.`), table(['Ville', '#Distance', e.loc ? '#Par mois' : '#Mensualité', '#Prix'], voisines.map((v) => h('tr', {}, h('td', { class: 'long' }, h('a', { href: `#villes/${v.c.code}` }, v.c.nom)), h('td', { class: 'n' }, `${nb(v.km)} km`), h('td', { class: 'n' }, e.loc ? `${v.e.cout <= 0 ? '+' : '−'}${eur(Math.abs(v.e.cout))}` : eur(v.e.cout)), h('td', { class: 'n' }, eur(Math.round(v.e.prix / 500) * 500)))))),
-    h('section', {}, h('h2', {}, 'Le marché national'), jauge(s.score, n), h('p', {}, `${n.nom} : ${s.score} sur 100${an ? `, contre ${an.score} il y a un an` : ''}. ${s.score >= 65 ? 'Les conditions sont nettement meilleures que d’habitude.' : s.score >= 45 ? 'Les conditions sont correctes. Un bon prix local fait la différence.' : 'Épargnez et repérez : la fenêtre suivante se prépare maintenant.'}`),
-      suivi && h('p', { class: 'doux' }, suivi),
-      h('h3', {}, 'L’évolution du score'), courbe([{ nom: 'Score', classe: 'bleu', points: h0.map((x) => [x.mois, x.score]) }], { titre: "Score d'opportunité national depuis 2000", format: (x) => nb(x), zero: true }),
-      ep.haut != null && ep.bas != null && h('p', { class: 'doux' }, `Mis à l'épreuve depuis 2000 : après un score de 60 ou plus, les prix ont évolué de ${evo(ep.haut)} en 5 ans en moyenne, inflation déduite. Après un score sous 40 : ${evo(ep.bas)}. C'est un indice fondé sur deux cycles, pas une garantie. Le score compte le pouvoir d'achat pour 60 %, la négociation pour 20 %, le crédit pour 20 %.`)),
     h('section', {}, h('h2', {}, 'À faire maintenant'), h('ol', { class: 'plan' }, plan.map((x) => h('li', {}, x)))),
     hist?.length > 8 && h('section', {}, h('h2', {}, 'Votre projet au fil du temps'), courbe([{ nom: 'Mensualité du même bien', classe: 'bleu', points: hist }, ...(e.cible != null ? [{ nom: 'Votre maximum', classe: 'orange', points: hist.map((x) => [x[0], e.cible]) }] : [])], { titre: 'Mensualité de votre projet depuis 2000', format: eur }), h('p', { class: 'doux' }, "Le prix d'aujourd'hui est ramené au passé avec l'indice national, au taux moyen de l'époque et sur la même durée.")),
-    h('section', {}, h('h2', {}, 'Les six signaux'), signaux(indicateurs(D.meta, m))),
-    h('section', {}, h('h2', {}, 'Quatre erreurs qui coûtent cher'), h('ul', { class: 'leviers' }, ERREURS.map(([a, b]) => h('li', {}, h('strong', {}, a), h('span', {}, b))))),
-    historique(m)].filter(Boolean));
+  ].filter(Boolean));
 }
 
 /** Garde une trace à chaque nouvelle édition des données, pour dire ce qui a changé. */
-function noter(s, e) {
-  const l = memoire.lire('suivi', []), cle = `${P.code}|${P.type}|${P.surface}|${P.but}`, jour = D.meta.genere.slice(0, 10), dernier = l.at(-1);
-  if (!dernier || dernier.jour !== jour) l.push({ jour, score: s.score, cle, cout: e?.cout ?? null }); else Object.assign(dernier, { score: s.score, cle, cout: e?.cout ?? null });
+function noter(s) {
+  const l = memoire.lire('suivi', []), jour = D.meta.genere.slice(0, 10), dernier = l.at(-1);
+  if (dernier?.jour === jour) dernier.score = s.score; else if (dernier?.score !== s.score) l.push({ jour, score: s.score });
   memoire.ecrire('suivi', l.slice(-60));
   const avant = l.at(-2);
-  if (!avant) return null;
-  const d = avant.cle === cle && avant.cout != null && e ? ` Votre projet : ${eur(e.cout)} par mois, contre ${eur(avant.cout)}.` : '';
-  return `Depuis le ${periode(avant.jour)} : score de ${avant.score} à ${s.score}.${d}`;
+  return avant ? `Depuis votre visite du ${periode(avant.jour)}, il est passé de ${avant.score} à ${s.score}.` : null;
 }
-
-const signaux = (ind) => h('ul', { class: 'signaux' }, ind.map((i) => { const [val, txt] = TEXTES[i.cle](i); return h('li', { class: i.sens > 0 ? 'bon' : i.sens < 0 ? 'attention' : 'neutre' }, h('b', {}, i.sens > 0 ? 'Pour vous' : i.sens < 0 ? 'Contre vous' : 'Neutre'), h('div', {}, h('strong', {}, i.nom, ' : ', val), h('span', {}, txt), h('small', {}, periode(i.date)))); }));
 
 function historique(m) {
   const p = m.prix.serie, fin0 = p.at(-1), an = p.at(-5), taux = D.meta.taux, t = taux.at(-1), et = m.etat.at(-1), v = m.ventes.at(-1), e = { euros: 'courants' }, zonePrix = h('div'), sf = surfaceFinancable(m, taux), pr = prixSurRevenu(m), pic = p.reduce((a, b) => b[1] > a[1] ? b : a);

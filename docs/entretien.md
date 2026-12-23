@@ -11,8 +11,9 @@ Pour recevoir les alertes, gardez les Issues activées et suivez le ticket « Ve
 
 ## Ce qui est automatique
 
-Chaque mardi, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients
-témoins, publie, vérifie le site en ligne et envoie une alerte si le score a changé de niveau.
+Chaque nuit, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients
+témoins, publie, vérifie le site en ligne et envoie une alerte si le score
+ou l'avis d'une ville suivie a changé de niveau. Les ventes ne sont retéléchargées que si l'État en publie de nouvelles.
 
 ## Ce qui se relit à la main
 
@@ -20,7 +21,8 @@ témoins, publie, vérifie le site en ligne et envoie une alerte si le score a c
 |---|---|---|
 | `secours/usure.json` | taux d'usure, car la Banque de France refuse les robots de GitHub | chaque trimestre |
 | `site/reperes.json` | prêt moyen d'un Français | tous les trois mois |
-| `site/regles.json` | droits de mutation, impôts, calendrier DPE, règles de crédit | janvier et juin |
+| `site/regles.json` | droits de mutation, impôts, calendrier DPE, règles de crédit, honoraires de location | janvier et juin |
+| `SUIVIES` dans `site/js/local.js` | villes suivies par défaut et par l'alerte | si vos villes changent |
 
 Mettez à jour `verifieLe` après chaque relecture de `site/regles.json` et de `site/reperes.json`.
 Le site prévient quand les règles ont plus de 200 jours. Un taux d'usure périmé avertit sans bloquer.

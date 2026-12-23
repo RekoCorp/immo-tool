@@ -98,3 +98,9 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .historique > summary { font-size: 1.375rem; font-weight: 650; font-stretch: 112%; } .historique { border-top: 2px solid var(--encre); padding-top: .5rem; }
 .repli > summary { font-size: 1.125rem; font-weight: 650; }
 .suite { display: inline-block; padding: .75rem 1rem; background: var(--jaune); color: #14304a; font-weight: 650; text-decoration: none; border-radius: 3px; }
+
+.avis { list-style: none; margin: 0; padding: 0; } .avis li { display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; padding: .75rem 0 .75rem .75rem; border-left: .375rem solid var(--encre2); margin-bottom: .75rem; }
+.avis li.vert { border-color: var(--bon); } .avis li.orange { border-color: var(--jaune); } .avis b { font-size: .9375rem; text-align: right; } .avis span { grid-column: 1 / -1; } .avis em { font-style: normal; font-weight: 650; }
+@media (max-width: 30rem) { .avis li { grid-template-columns: 1fr; } .avis b { text-align: left; } }
+.ville > h2 a { color: inherit; } .coupe { border-top: 2px solid var(--encre); padding-top: 1.5rem; margin-top: 2rem; } .grand { font-size: 1.75rem; }
+.onglets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--filet); margin-bottom: 1.5rem; } .onglets a { padding: .75rem 0; color: var(--encre2); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; } .onglets a[aria-current] { color: var(--encre); border-color: var(--jaune); }
