@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths-ignore: ['secours/**', '**.md']
   schedule:
-    # GitHub lance souvent ces passages en retard, parfois de plusieurs heures : on en prévoit six par jour.
-    - cron: '17 1,5,9,13,17,21 * * *'
+    # GitHub lance souvent ces passages en retard, parfois de plusieurs heures : on en prévoit douze par jour.
+    - cron: '17 1-23/2 * * *'
   workflow_dispatch:
     inputs:
       collecte:

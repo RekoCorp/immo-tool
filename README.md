@@ -9,7 +9,7 @@ Vos saisies restent dans votre navigateur.
 
 ## D'où viennent les chiffres, et quand
 
-**L'outil relit ses sources tout seul, avec un passage programmé toutes les 4 heures. Le taux des crédits est aussi relu à chaque ouverture.**
+**L'outil relit ses sources tout seul, avec un passage programmé toutes les 2 heures. Les taux sont aussi relus à chaque ouverture, puis toutes les 15 minutes.**
 GitHub peut retarder ou sauter un passage. Un chiffre ne change que lorsque l'organisme en publie un nouveau.
 
 | Chiffre | Source | Nouveau chiffre |

@@ -61,16 +61,20 @@ export function completer(serie, neufs) {
 }
 let enDirect = null;
 const CREDIT = ['MIR', 'M.FR.B.A2C.A.R.A.2250.EUR.P', 3], JOUR = ['YC', 'B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y', 10];
+export const strategies = () => json('data/strategies.json');
+
 /**
  * Relit les deux taux à l'ouverture, sans attendre la prochaine collecte. Chacun vit sa vie : l'un peut échouer sans l'autre.
  * Le taux du jour n'a pas de repli : sa copie a plusieurs jours de retard sur notre collecte.
  */
-export const strategies = () => json('data/strategies.json');
-
 export const tauxEnDirect = () => enDirect ??= Promise.allSettled([bce(...CREDIT).catch(() => copie(...CREDIT)), bce(...JOUR)]).then(([credit, jour]) => {
   const lire = (r, serie) => r.status === 'fulfilled' ? completer(serie, r.value.map(([p, v]) => [p, Math.round(v * 100) / 100])) : 0;
-  return { lu: credit.status === 'fulfilled', ajouts: lire(credit, D.meta.taux) + lire(jour, D.meta.jour) };
+  return { lu: credit.status === 'fulfilled', jourLu: jour.status === 'fulfilled', quand: new Date(), ajouts: lire(credit, D.meta.taux) + lire(jour, D.meta.jour) };
 });
+/** Oublie la dernière relecture : la suivante interrogera de nouveau les sources. */
+export const relire = () => { enDirect = null; return tauxEnDirect(); };
+/** Une collecte plus récente que celle affichée est-elle en ligne ? */
+export const collecteNeuve = async () => (await (await fetch('data/meta.json', { cache: 'reload', signal: AbortSignal.timeout(12000) })).json()).genere > D.meta.genere;
 
 async function direct(url, essais = 2) {
   let r;

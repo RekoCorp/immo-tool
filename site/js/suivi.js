@@ -1,6 +1,6 @@
 // Première page : le taux, puis chaque ville suivie. Tout ce qui sert à savoir si c'est le moment, et rien d'autre.
-import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, montants } from './ui.js';
-import { D, chercherCommune, marche, serieCommune, strategies, tauxEnDirect } from './donnees.js';
+import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, montants, table } from './ui.js';
+import { D, chercherCommune, marche, serieCommune, strategies, tauxEnDirect, relire, collecteNeuve } from './donnees.js';
 import { mensualite } from './finance.js';
 import { loyerM2 } from './analyse.js';
 import { AVIS, GARAGE, SUIVIES, USAGES, barometre, evolution, occasion, position, tendanceTaux } from './local.js';
@@ -21,13 +21,27 @@ const NEUTRE = () => ({ taux: fin.taux, annees: fin.annees, tmi: fin.tmi });
 
 export const heure = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
+/** Montants empruntés montrés en tête de page. */
+const EMPRUNTS = [100000, 200000, 300000];
 function carteTaux() {
-  const t = D.meta.taux, a = t.at(-1), an = t.at(-13), j = tendanceTaux(D.meta.jour), m = (x) => mensualite(100000, x, 300), dm = m(a[1]) - m(an[1]), part = m(a[1]) * 300 - 100000;
+  const t = D.meta.taux, a = t.at(-1), an = t.at(-13), j = tendanceTaux(D.meta.jour), m = (c, x) => mensualite(c, x, 300);
+  const ecart = (c) => { const d = m(c, a[1]) - m(c, an[1]); return Math.abs(d) < 0.5 ? '=' : `${d > 0 ? '+' : '−'}${eur(Math.abs(d))}`; };
   return h('section', { class: 'bloc baro' }, h('div', { class: 'baro-tete' }, h('h2', {}, 'Taux moyen des crédits'), h('p', { class: 'chiffre' }, taux2(a[1]))),
     h('p', {}, `Crédits immobiliers signés en France en ${periode(a[0])}, hors assurance : ${pts(a[1] - an[1])} en un an.`),
     tendance(t.slice(-37), `Taux moyen des crédits sur trois ans, de ${taux2(t.slice(-37)[0][1])} à ${taux2(a[1])}`, taux2),
-    h('p', {}, h('strong', {}, `La part de la banque : ${eur(part)}`), ` d'intérêts pour ${eur(100000)} empruntés sur 25 ans. Mensualité : ${eur(m(a[1]))}, ${Math.abs(dm) < 1 ? 'comme il y a un an' : `${eur(Math.abs(dm))} de ${dm > 0 ? 'plus' : 'moins'} qu'il y a un an`}.`),
+    h('h3', {}, 'La part de la banque, sur 25 ans'),
+    table(['Emprunt', '#Intérêts', '#Par mois', '#Sur un an'], EMPRUNTS.map((c) => h('tr', {}, h('td', {}, eur(c)), h('td', { class: 'n' }, h('strong', {}, eur(m(c, a[1]) * 300 - c))), h('td', { class: 'n' }, eur(m(c, a[1]))), h('td', { class: 'n' }, ecart(c))))),
+    h('p', { class: 'doux' }, '« Sur un an » : écart de mensualité avec le taux d’il y a un an. Hors assurance.'),
     j && h('p', {}, h('strong', {}, j.sens > 0 ? 'Une détente se dessine. ' : j.sens < 0 ? 'Une hausse se dessine. ' : 'Pas de mouvement net en vue. '), `Les États de la zone euro empruntent à ${taux2(j.taux)} au ${periode(j.date)}, ${pts(j.d)} en trois mois. Les banques suivent en général, avec retard.`));
+}
+
+const PAUSE = 15 * 6e4;
+let rafraichir = null, dernier = Date.now();
+function veiller(f) {
+  const premiere = !rafraichir; rafraichir = f; dernier = Date.now();
+  if (!premiere) return;
+  const tenter = () => { if (document.visibilityState === 'visible' && Date.now() - dernier >= PAUSE) { dernier = Date.now(); rafraichir(); } };
+  document.addEventListener('visibilitychange', tenter); setInterval(tenter, 6e4);
 }
 
 export function vueSuivi() {
@@ -108,9 +122,16 @@ export function vueSuivi() {
   dessiner();
   const national = h('div', { class: 'resultats' });
   Promise.all([marche(), strategies().catch(() => null)]).then(([m, s]) => { if (!m) throw new Error('absent'); const prix = lePrixOuLeTaux(m), test = lesConseils(s); if (test) prix.append(test); national.replaceChildren(prix, leNational(m), historique(m)); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
-  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux des crédits relu en direct à l’instant. ' : '', `${direct ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), ' : BCE, INSEE, notaires, ventes de l’État, ANIL, OCDE. Relecture programmée toutes les 4 heures.');
-  dire(false);
+  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5;
+  const dire = (r) => {
+    const lus = r ? [r.lu && 'crédits', r.jourLu && 'États'].filter(Boolean).join(' et ') : '';
+    frais.replaceChildren(lus ? `Taux (${lus}) relus en direct à ${r.quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. ` : '', `${lus ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), ' : BCE, INSEE, notaires, ventes de l’État, ANIL, OCDE. Relecture programmée toutes les 2 heures.');
+  };
   // Les taux bougent entre deux collectes : on les relit à chaque ouverture. Sans réponse, les chiffres déjà affichés restent bons.
-  tauxEnDirect().then(({ lu, ajouts }) => { dire(lu); if (ajouts) { credit.replaceChildren(carteTaux()); dessiner(); } });
+  const poser = (r) => { dire(r); if (r.ajouts) { credit.replaceChildren(carteTaux()); dessiner(); } };
+  dire(null);
+  tauxEnDirect().then(poser);
+  // Page laissée ouverte ou application rouverte : on relit au plus toutes les 15 minutes.
+  veiller(() => { if (!frais.isConnected) return; collecteNeuve().then((x) => { if (x) location.reload(); }).catch(() => {}); relire().then(poser); });
   return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, zone, suite, national, fraicheur()];
 }

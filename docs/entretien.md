@@ -11,7 +11,7 @@ Pour recevoir les alertes, gardez les Issues activées et suivez le ticket « Ve
 
 ## Ce qui est automatique
 
-Jusqu'à six fois par jour, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients témoins
+Jusqu'à douze fois par jour, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients témoins
 et un audit de six profils sur les vraies données, publie et vérifie le site en ligne. Une incohérence bloque la publication.
 Les ventes ne sont retéléchargées que si l'État en publie de nouvelles. Aucun service payant, aucune clé, aucune IA.
 

@@ -60,7 +60,7 @@ renégociations et hors assurance), puis un cadran par ville suivie.
 | Indice des prix | chaque trimestre |
 | Ventes réelles | deux fois par an |
 
-L'outil relit tout jusqu'à six fois par jour. À chaque ouverture, il relit aussi le taux des crédits auprès de la BCE, ou de sa copie chez DBnomics. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+L'outil relit tout jusqu'à douze fois par jour. À chaque ouverture, puis toutes les 15 minutes, il relit aussi le taux des crédits auprès de la BCE, ou de sa copie chez DBnomics. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
 
 ### Le prix ou le taux
 
