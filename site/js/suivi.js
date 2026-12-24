@@ -122,10 +122,10 @@ export function vueSuivi() {
   dessiner();
   const national = h('div', { class: 'resultats' });
   marche().then((m) => { if (!m) throw new Error('absent'); national.replaceChildren(leNational(m), historique(m)); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
-  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux relus en direct à l’instant. ' : '', `Tout le reste vérifié le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), '.');
+  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux des crédits relu en direct à l’instant. ' : '', `${direct ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), '.');
   dire(false);
   seuils().then((x) => { fr = x; dessiner(); }).catch(() => {});
   // Les taux bougent entre deux collectes : on les relit à chaque ouverture. Sans réponse, les chiffres déjà affichés restent bons.
-  tauxEnDirect().then((n) => { dire(true); if (n) { credit.replaceChildren(carteTaux()); dessiner(); } }).catch(() => {});
+  tauxEnDirect().then(({ lu, ajouts }) => { dire(lu); if (ajouts) { credit.replaceChildren(carteTaux()); dessiner(); } });
   return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, seuil, zone, suite, national];
 }

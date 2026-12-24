@@ -5,7 +5,7 @@ Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jus
 **Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
 Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
-Les données publiques sont vérifiées jusqu'à six fois par jour, et les taux à chaque ouverture. Vos saisies restent dans votre navigateur.
+Les données publiques sont vérifiées jusqu'à six fois par jour, et le taux des crédits à chaque ouverture. Vos saisies restent dans votre navigateur.
 
 ## Ce que fait l'outil
 

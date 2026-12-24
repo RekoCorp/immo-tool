@@ -15,7 +15,7 @@ Jusqu'à six fois par jour, le workflow teste les calculs, collecte, contrôle l
 et un audit de six profils sur les vraies données, publie et vérifie le site en ligne. Une incohérence bloque la publication.
 Les ventes ne sont retéléchargées que si l'État en publie de nouvelles. Aucun service payant, aucune clé, aucune IA.
 
-GitHub lance parfois ces passages avec plusieurs heures de retard. Le site relit donc aussi les deux taux à chaque ouverture.
+GitHub lance parfois ces passages avec plusieurs heures de retard. Le site relit donc aussi le taux des crédits à chaque ouverture.
 
 Deux tickets préviennent par e-mail : « Veille immobilière » quand le score ou l'avis d'une ville suivie change de niveau,
 « Mise à jour automatique en panne » quand un passage échoue. Le second se ferme seul dès que tout repart.
