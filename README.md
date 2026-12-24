@@ -11,10 +11,10 @@ Les données publiques sont vérifiées jusqu'à six fois par jour, et le taux d
 
 | Page | Questions auxquelles elle répond |
 |---|---|
-| Suivi | Le taux moyen des crédits, puis chaque ville suivie : louer ou acheter, prix raisonnable, prix à viser |
+| Suivi | Le taux moyen des crédits, chaque ville suivie, prix à viser, prix ou taux, dates de mise à jour |
 | Louer | Trouver une location pour y vivre : bon loyer, plafond légal, annonces, pièges, étapes |
 | Acheter | Trouver au bon prix, analyser une annonce, un garage, son projet, étapes |
-| Investir | Acheter pour louer : rentable ou non, prix maximal, loyer, taux ou apport nécessaires |
+| Investir | Acheter pour louer : rentable ou non, cinq épreuves d'investisseurs, prix maximal |
 | Plus | Mes infos saisies une seule fois, comparaison des villes et des prêts, sources |
 
 ## Commencer
@@ -39,6 +39,7 @@ L'avis d'achat de Dijon et de Lyon et le score national sont recalculés à chaq
 ## Documentation
 
 - [Méthode](docs/methode.md) : d'où viennent les données, comment sont calculés le score, le feu vert et le prix plafond, et leurs limites.
+- [Audit](docs/audit.md) : le prix ou le taux, règles de grands investisseurs, tests et limites.
 - [Entretien](docs/entretien.md) : installer une copie, ce qui est automatique, ce qui se relit à la main, que faire en cas de panne.
 - [Développement](docs/developpement.md) : organisation du code, tests, publication.
 

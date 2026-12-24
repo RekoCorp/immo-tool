@@ -6,7 +6,7 @@ import { analyserBail, plafondLegal } from '../site/js/bail.js';
 import { loyerM2 } from '../site/js/analyse.js';
 import { analyserGarage, barometre, loyerGarage } from '../site/js/local.js';
 import { completerVilles, evaluer, ouCaPasse } from '../site/js/projet.js';
-import { justePrix, rentabilite, tauxSeuil } from '../site/js/valeur.js';
+import { epreuves, justePrix, prixDesEpreuves, rentabilite } from '../site/js/valeur.js';
 
 export const CLIENTS = [
   { qui: 'Léa, 29 ans, seule, Nantes', code: '44109', p: { but: 'habiter', type: 'app', surface: 45, pieces: 2 }, f: { mensMax: 850, revenus: 2300, apport: 15000, epargne: 400, primo: true } },
@@ -68,8 +68,10 @@ function bailleur({ code, o, f }, communes, ctx) {
     if (r.apportMin) exige(passe({}, { apport: Math.ceil(r.apportMin) + 100 }), 'apport nécessaire faux');
     if (r.tauxMax) exige(passe({}, { taux: r.tauxMax - 0.02 }), 'taux nécessaire faux');
   }
+  const bon = prixDesEpreuves(o, f, c, ctx);
+  if (bon > 2000) { const x = rentabilite({ ...o, prix: bon - 300 }, f, c, ctx); exige(epreuves(x, c).every((y) => y.ok || y.cle === 'demande'), 'prix des épreuves faux'); }
   exige(r.brut > 1 && r.brut < 25 && r.net < r.brut, 'rendement improbable');
-  return { pb, bilan: `${c.nom}, ${o.surface} m² à ${e0(r.prix)} : ${r.passe ? 'se paie seul' : `manque ${e0(-r.reste)}/mois`}, brut ${r.brut.toFixed(1)} %, gain ${r.tri?.toFixed(1)} %/an, prix maximal ${e0(r.prixMax)}, taux pour un gain à long terme ${tauxSeuil(c, { ...o, but: 'gain' }, 0, ctx) ?? 'aucun'} %` };
+  return { pb, bilan: `${c.nom}, ${o.surface} m² à ${e0(r.prix)} : ${r.passe ? 'se paie seul' : `manque ${e0(-r.reste)}/mois`}, brut ${r.brut.toFixed(1)} %, gain ${r.tri?.toFixed(1)} %/an, prix maximal ${e0(r.prixMax)}, épreuves ${epreuves(r, c).filter((x) => x.ok).length}/5` };
 }
 
 function garage({ code, loyer, f }, communes, ctx) {

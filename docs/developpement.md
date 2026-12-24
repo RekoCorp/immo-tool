@@ -18,7 +18,8 @@ Il faut Node 22 et Python 3.13, comme dans le workflow.
 | `scripts/construire_donnees.py` | collecte les sources et calcule les fichiers du site |
 | `scripts/controler.py` | refuse des données invraisemblables |
 | `scripts/clients.mjs` | rejoue cinq clients témoins et l'audit de six profils fictifs sur les vraies données |
-| `scripts/seuils.mjs` | taux de crédit qui rend l'achat gagnant, ville par ville |
+| `site/js/fraicheur.js` | date de chaque chiffre, rythme de la source, dernière relecture |
+| `scripts/comparer.mjs` | effet du prix, du taux, de l'apport et de la ville, rejoué dans toutes les grandes villes |
 | `scripts/veille.mjs` | détecte un changement de niveau du score et rédige l'alerte |
 | `site/js/finance.js` | prêt, comparaison de prêts, impôts, rentabilité, acheter ou louer |
 | `site/js/estimation.js` | ventes comparables et mesure d'erreur |

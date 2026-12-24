@@ -1,7 +1,7 @@
 // Combien un logement devrait coûter, et si une location se paie toute seule. Pur : testé sans navigateur.
 import { prixMax } from './finance.js';
 import { financer, hypotheses, simulerLocation } from './analyse.js';
-import { HORIZON, gagne, prixMedian, seuil } from './local.js';
+import { HORIZON, prixMedian, seuil } from './local.js';
 
 /** Foyers types, en équivalents adultes de l'INSEE : un couple pour un appartement, un couple et deux enfants pour une maison. */
 const FOYER = { app: { parts: 1.5, nom: 'un couple' }, mai: { parts: 2.1, nom: 'un couple avec deux enfants' } };
@@ -44,7 +44,7 @@ function limite(ok, non, oui, pas) {
  * Acheter pour louer : le projet se paie-t-il seul ? Sinon, à quel prix, quel loyer, quel taux ou quel apport ?
  * « Se payer seul » : loyer encaissé supérieur au crédit, aux charges et aux impôts, dès la première année et en moyenne.
  */
-export function rentabilite(o, fin, c, { regles, meta }) {
+export function rentabilite(o, fin, c, { regles, meta }, bref = false) {
   const pm2 = c && prixMedian(c, o.type, o.surface), prix = o.prix > 0 ? o.prix : pm2 && o.surface > 0 ? Math.round(pm2 * o.surface) : null;
   if (!prix || !(o.surface > 0)) return null;
   const q = { ...o, prix, code: c.code, projet: 'louer' }, base = hypotheses(q, fin, c, meta);
@@ -57,6 +57,10 @@ export function rentabilite(o, fin, c, { regles, meta }) {
   const tous = jouer(prix, H()), meilleur = tous.reduce((a, b) => (reste(b) > reste(a) ? b : a), tous[0]);
   if (!meilleur) return null;
   const F = financer(prix, q, H(), regles), r = { prix, pm2: prix / o.surface, median: pm2 ?? null, H: base, F, regimes: tous, meilleur, reste: reste(meilleur), tri: meilleur.tri, brut: 1200 * base.loyer / F.coutTotal, net: meilleur.net, passe: seul(prix, H()) };
+  // Le pire raisonnable : loyer 10 % plus bas, prix et loyers immobiles jusqu'à la revente.
+  const pire = jouer(prix, H({ loyer: base.loyer * 0.9, haussePrix: 0, hausseLoyer: 0, taxeFonciere: base.taxeFonciere })).reduce((a, b) => (b.gain > a.gain ? b : a));
+  r.pireGain = pire.gain; r.pire = pire.tri;
+  if (bref) return r;
   r.prixMax = prixMax((p) => seul(p, hPrix(p)), 5e6);
   if (!r.passe) {
     r.loyerMin = limite((l) => seul(prix, H({ loyer: l })), base.loyer, base.loyer * 4, 1);
@@ -78,20 +82,23 @@ export function duel(c, o, fin, { regles, meta }) {
   return { louer, acheter, ecart: acheter - louer, interets: F.pret.interets, prix: q.prix };
 }
 
+/** Au-delà de cette part de logements vides depuis plus de deux ans, trouver un locataire devient incertain. */
+const VIDES = 6;
 /**
- * Taux de crédit au-dessous duquel l'achat est gagnant, au prix courant moins `remise` %.
- * But « habiter » : mieux que louer au bout de l'horizon. « louer » : le loyer paie tout.
- * « gain » : au moins 1,5 point de mieux qu'une épargne sans risque, revente comprise, quitte à compléter chaque mois.
- * null : même un crédit gratuit ne suffit pas. undefined : pas de prix ou de loyer publié.
+ * Cinq épreuves tirées des règles d'investisseurs qui ont engagé leur propre argent (voir docs/audit.md).
+ * `r` vient de `rentabilite`. Aucune ne compte sur une hausse des prix.
  */
-export function tauxSeuil(c, usage, remise, { regles, meta }, horizon = HORIZON) {
-  const pm2 = prixMedian(c, usage.type, usage.surface);
-  if (!pm2) return undefined;
-  const prix = pm2 * usage.surface * (1 - remise / 100), o = { ...usage, prix, code: c.code, projet: usage.but === 'habiter' ? 'habiter' : 'louer' }, H = hypotheses(o, {}, c, meta);
-  if (!H.loyer) return undefined;
-  const ok = usage.but === 'gain' ? (h) => simulerLocation(prix, o, h, regles).some((x) => x.valide && x.tri >= PLACEMENT + 1.5) : (h) => gagne(prix, o, h, regles, horizon);
-  const t = limite((x) => ok({ ...H, taux: x }), TAUX_MAX, 0, 0.02);
-  return t == null ? null : Math.floor(t * 20) / 20;
+export function epreuves(r, c) {
+  const p = (x, d = 1) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })} %`, e0 = (x) => `${Math.round(Math.abs(x)).toLocaleString('fr-FR')} €`, sous = r.median ? 100 * (1 - r.pm2 / r.median) : null;
+  return [
+    { cle: 'rendement', nom: 'Il rapporte plus que le crédit ne coûte', ok: r.net >= r.H.taux, texte: `${p(r.net)} net de charges, pour un crédit à ${p(r.H.taux, 2)}. Si le net passe sous le taux, emprunter vous appauvrit.` },
+    { cle: 'marge', nom: 'Le prix laisse une marge de 10 %', ok: sous != null && sous >= 9.95, texte: sous == null ? 'Pas de prix de ville publié : comparez à cinq ventes récentes.' : sous > 0.5 ? `Il est ${p(sous, 0)} sous le prix courant de la ville.` : sous < -0.5 ? `Il est ${p(-sous, 0)} au-dessus du prix courant de la ville.` : 'Il est au prix courant : aucune marge.' },
+    { cle: 'tresorerie', nom: 'Le loyer paie tout', ok: r.reste >= 0, texte: r.reste >= 0 ? `Il reste ${e0(r.reste)} par mois après crédit, charges et impôts.` : `Il manque ${e0(r.reste)} par mois.` },
+    { cle: 'pire', nom: 'Il résiste au pire', ok: r.pireGain >= 0, texte: `Loyer 10 % plus bas et prix qui ne montent pas en ${r.H.horizon} ans : ${r.pireGain < 0 ? `vous perdez ${e0(r.pireGain)} au total.` : `vous gagnez encore ${e0(r.pireGain)} au total.`}` },
+    { cle: 'demande', nom: 'Il y a des locataires', ok: c.vac != null && c.vac <= VIDES, texte: c.vac == null ? 'Vacance non publiée ici : comptez les annonces concurrentes.' : `${p(c.vac)} de logements vides depuis plus de deux ans, pour ${VIDES} % au plus.` },
+  ];
 }
-/** Au-delà, la recherche s'arrête : aucun crédit immobilier courant n'atteint ce taux. */
-const TAUX_MAX = 8;
+/** Le prix où les quatre épreuves qui dépendent du prix passent ensemble. */
+export function prixDesEpreuves(o, fin, c, ctx) {
+  return prixMax((p) => { const r = rentabilite({ ...o, prix: p }, { ...fin, apport: fin.apport ?? Math.round(p * 0.1) }, c, ctx, true); return !!r && epreuves(r, c).every((x) => x.ok || x.cle === 'demande' || (x.cle === 'marge' && r.median == null)); }, 3e6);
+}

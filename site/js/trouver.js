@@ -2,7 +2,7 @@ import { h, eur, nb, pct, memoire, champ, choix, suggestions, table, montants, o
 import { D, chercherAdresse, chercherCommune, serieCommune } from './donnees.js';
 import { fin, preparerOffre } from './offre.js';
 import { evaluer } from './projet.js';
-import { SUIVIES, declencheur, viser } from './local.js';
+import { SUIVIES, viser } from './local.js';
 import { frequences, lireAnnonce, recherches, surX } from './chasse.js';
 
 const arrondi = (x) => Math.floor(x / 500) * 500;
@@ -40,13 +40,12 @@ export function vueTrouver() {
     if (!e) { corps.replaceChildren(h('p', {}, c ? `Pas de prix public fiable pour ${P.type === 'app' ? 'les appartements' : 'les maisons'} à ${c.nom}. Essayez l'autre type ou une ville voisine.` : 'Choisissez une ville.')); return; }
     const v = viser(e, c, P, fin, ctx, horizon), m2 = v.prix / P.surface, s = await serieCommune(c.code).catch(() => null);
     if (ici !== tour) return;
-    const f = frequences(s?.[P.type]?.chasse, m2), feu = !f ? 'neutre' : f.part >= 15 ? 'vert' : f.part >= 4 ? 'orange' : 'neutre', dec = declencheur(c, { ...P }, e.prix, fin, ctx, horizon);
+    const f = frequences(s?.[P.type]?.chasse, m2), feu = !f ? 'neutre' : f.part >= 15 ? 'vert' : f.part >= 4 ? 'orange' : 'neutre';
     const secteurs = f?.secteurs.filter((x) => x.part >= 1).slice(0, 10) ?? [], prixMax = Math.min(v.prix * 1.1, e.cible != null ? Math.max(e.prixMax, v.prix) : Infinity);
     corps.replaceChildren(...[
       h('section', { class: `verdict feu ${feu}` }, h('h2', { class: 'titre-verdict' }, !f ? `Visez ${eur(arrondi(v.prix))} à ${c.nom}` : f.part >= 15 ? `Il s'en vend régulièrement à ${c.nom}` : f.part >= 4 ? `C'est rare, mais ça existe à ${c.nom}` : `Presque introuvable à ${c.nom} aujourd'hui`),
-        h('p', {}, f ? `À ${eur(m2)}/m² ou moins : ${surX(f.part)} depuis deux ans, soit environ ${nb(f.parAn)} par an, toutes tailles confondues. ${f.part >= 4 ? 'Il faut être prêt avant les autres.' : 'Changez de taille, de secteur ou de ville, ou attendez le déclencheur.'}` : 'Pas assez de ventes pour dire à quelle fréquence ce prix se présente.')),
-      montants([['Prix à viser', eur(arrondi(v.prix)), `${nb(P.surface)} m², travaux à déduire`, 'phare'], ['Prix médian', eur(arrondi(e.prix)), `${eur(e.pm2)}/m², ramené à aujourd'hui`], ['Écart à obtenir', pct(v.baisse, 0), 'sous le prix médian'],
-        dec.seul === dec.actuel ? ['Déclencheur', 'Atteint', 'au prix courant, l’achat est gagnant'] : dec.seul != null && dec.actuel - dec.seul <= 2.5 ? ['Déclencheur', `Crédit à ${pct(dec.seul, 2)}`, `sans baisse de prix. Aujourd'hui ${pct(dec.actuel, 2)}`] : dec.avec ? ['Déclencheur', `Crédit à ${pct(dec.avec[1], 2)}`, `avec des prix ${dec.avec[0]} % plus bas`] : ['Déclencheur', 'Le prix', 'le crédit seul ne suffira pas']]),
+        h('p', {}, f ? `À ${eur(m2)}/m² ou moins : ${surX(f.part)} depuis deux ans, soit environ ${nb(f.parAn)} par an, toutes tailles confondues. ${f.part >= 4 ? 'Il faut être prêt avant les autres.' : 'Changez de taille, de secteur ou de ville.'}` : 'Pas assez de ventes pour dire à quelle fréquence ce prix se présente.')),
+      montants([['Prix à viser', eur(arrondi(v.prix)), `${nb(P.surface)} m², travaux à déduire`, 'phare'], ['Prix médian', eur(arrondi(e.prix)), `${eur(e.pm2)}/m², ramené à aujourd'hui`], ['Écart à obtenir', pct(v.baisse, 0), 'sous le prix médian']]),
       h('section', {}, h('h2', {}, 'Voir les annonces à ce prix'), h('p', {}, `Recherches déjà réglées : ${eur(Math.ceil(prixMax / 1000) * 1000)} au plus, à partir de ${nb(P.surface * 0.85)} m², les plus récentes d'abord. Créez une alerte sur chaque site : vous serez prévenu le premier.`),
         h('div', { class: 'actions' }, recherches(c, { type: P.type, prix: prixMax, surface: P.surface }).map(([nom, url]) => externe(url, `Chercher sur ${nom}`))),
         h('p', { class: 'doux' }, 'L’annonce s’ouvre sur leur site. Copiez son texte, puis collez-le dans « Analyser » pour l’analyser.'), h('p', {}, h('a', { class: 'suite', href: '#offre/acheter', onclick: () => preparerOffre(P) }, 'Analyser une annonce'))),

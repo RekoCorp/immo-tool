@@ -62,14 +62,29 @@ renégociations et hors assurance), puis un cadran par ville suivie.
 
 L'outil relit tout jusqu'à six fois par jour. À chaque ouverture, il relit aussi le taux des crédits auprès de la BCE, ou de sa copie chez DBnomics. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
 
-### À quel taux ça devient rentable
+### Le prix ou le taux
 
-Pour chaque ville de plus de 20 000 habitants, l'outil cherche le taux de crédit qui rend l'achat gagnant au prix
-courant, puis avec 10 % de négociation. La fourchette affichée couvre la moitié centrale des villes.
+La page Suivi compare les deux, avec des chiffres recalculés à chaque mise à jour.
 
-- **Pour y vivre** : 60 m², mieux que louer au bout de 8 ans.
-- **Pour louer** : 45 m², au moins 4 % de gain par an sur l'apport, revente dans 15 ans comprise. Il faut en général
-  compléter chaque mois. Un loyer qui paie tout dépend du prix d'achat bien plus que du taux.
+- **Équivalence** : rabais qui donne la même mensualité qu'une baisse du taux, sur 25 ans.
+- **Histoire** : pour chaque année depuis 1970, gain réel des logements (BRI) sur les 10 ans suivants, selon que l'année
+  était parmi le tiers le plus bas ou le plus haut, en prix comparés aux revenus (IGEDD), puis en taux de l'État à 10 ans (OCDE).
+  Les périodes se chevauchent : il y a peu de cycles indépendants. C'est une tendance, pas une preuve.
+- **Conseils** : sept stratégies rejouées dans toutes les villes de plus de 20 000 habitants (`scripts/comparer.mjs`).
+
+L'outil n'affiche plus de « taux rentable » : personne ne le choisit, et il dépendait surtout du prix. Voir l'[audit](audit.md).
+
+### Les cinq épreuves d'un achat à louer
+
+| Épreuve | Réussie si |
+|---|---|
+| Il rapporte plus que le crédit ne coûte | loyer moins charges, divisé par le coût total, au moins égal au taux du crédit |
+| Le prix laisse une marge | au moins 10 % sous le prix courant de la ville |
+| Le loyer paie tout | rien à ajouter chaque mois après crédit, charges et impôts |
+| Il résiste au pire | argent récupéré malgré un loyer 10 % plus bas et des prix et loyers immobiles jusqu'à la revente |
+| Il y a des locataires | au plus 6 % de logements vides depuis plus de deux ans |
+
+Les seuils de 10 % et de 6 % sont des choix de prudence de l'outil, pas des vérités. Le prix annoncé fait passer les quatre premières.
 
 ### Loyer et prix selon la surface
 
@@ -96,11 +111,6 @@ durablement du reste de la France peut rester chère longtemps.
 Le projet « se paie seul » si le loyer couvre crédit, charges et impôts dès la première année et en moyenne, dans le
 meilleur régime fiscal. Sinon l'outil cherche le prix, le loyer, le taux ou l'apport qui y suffirait. L'avis orange
 signale un gain annuel d'au moins 4 % sur l'apport, revente comprise, malgré un complément à verser chaque mois.
-
-### Le déclencheur
-
-L'outil cherche le taux de crédit qui rendrait le prix courant gagnant. Si ce taux est trop loin, il cherche le couple
-baisse de prix et taux le plus proche. Ce n'est pas une prévision : c'est l'événement à attendre.
 
 ## Trouver une bonne affaire
 

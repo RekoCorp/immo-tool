@@ -1,5 +1,6 @@
 import { h, memoire, pct, table, externe, onglets, periode } from './ui.js';
 import { D } from './donnees.js';
+import { tableSources } from './fraicheur.js';
 
 const ETAPES = [
   ['Fixer le budget', [
@@ -105,7 +106,7 @@ export function vueParcours(arg) {
 export function vueSources() {
   const age = (Date.now() - Date.parse(D.regles.verifieLe)) / 864e5;
   return [h('section', {}, h('h1', {}, 'Les données'), h('p', { class: 'intro' }, `Dernière mise à jour automatique : ${periode(D.meta.genere)}. Toutes les sources sont publiques et gratuites.`)),
-    h('section', {}, table(['Source', 'Données de', 'État'], D.meta.sources.map((x) => h('tr', {}, h('td', { class: 'long' }, externe(x.url, x.nom)), h('td', {}, x.date ? periode(x.date) : '–'), h('td', { class: 'long' }, x.etat === 'ok' ? 'À jour' : x.etat === 'recent' ? 'À jour, relue dans les dix derniers jours' : x.etat === 'ancien' ? `Copie du ${periode(x.recupere)}, source non lue automatiquement` : 'Indisponible'))))),
+    h('section', {}, h('p', {}, 'L’outil relit toutes les sources plusieurs fois par jour, tout seul. Un chiffre ne change que lorsque l’organisme en publie un nouveau.'), tableSources((x) => externe(x.url, x.nom))),
     h('section', {}, h('h2', {}, 'Contrôles croisés'), h('p', {}, 'À chaque mise à jour, les chiffres clés sont comparés à une seconde source. Un écart trop grand sur les prix bloque la publication.'),
       table(['Donnée', '#Écart', 'Résultat', 'Méthode'], (D.meta.controles ?? []).map((x) => h('tr', {}, h('td', { class: 'long' }, x.nom), h('td', { class: 'n' }, pct(Math.abs(x.ecart))), h('td', { class: x.ok ? '' : 'erreur' }, x.ok ? 'Conforme' : 'À vérifier'), h('td', { class: 'long' }, x.aide))))),
     h('section', {}, h('h2', {}, 'Interrogées en direct'), h('p', {}, "Adresses (Géoplateforme de l'IGN), risques (Géorisques) et diagnostics énergétiques (ADEME). L'adresse saisie leur est envoyée pour obtenir la réponse.")),

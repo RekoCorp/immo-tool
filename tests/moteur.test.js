@@ -349,13 +349,6 @@ test('louer ou acheter au mois', () => {
   proche(d.louer, 45 * A2.loyerM2(dijon, 'app', 2, 45), 5); proche(d.ecart, d.acheter - d.louer, 1e-9); assert.ok(d.interets > 0);
 });
 
-test('taux seuil : gagnant juste en dessous, perdant juste au-dessus', () => {
-  const u = L.USAGES[0], t = V.tauxSeuil(dijon, u, 0, ctx3);
-  assert.ok(L.seuil(dijon, u, { taux: t }, ctx3) >= dijon.pa * u.surface * 0.99); assert.ok(L.seuil(dijon, u, { taux: t + 0.15 }, ctx3) < dijon.pa * u.surface);
-  assert.ok(V.tauxSeuil(dijon, u, 10, ctx3) > t);
-  assert.ok(V.tauxSeuil(dijon, { ...L.USAGES[2], but: 'gain' }, 0, ctx3) > (V.tauxSeuil(dijon, L.USAGES[2], 0, ctx3) ?? 0));
-  assert.equal(V.tauxSeuil({ ...dijon, pa: null }, u, 0, ctx3), undefined); assert.equal(V.tauxSeuil({ ...dijon, pa: 20000 }, L.USAGES[2], 0, ctx3), null);
-});
 test('relecture en direct : seuls les points plus récents et plausibles entrent', async () => {
   const { completer } = await import('../site/js/donnees.js'), s = [['2026-09', 3.33], ['2026-10', 3.38]];
   assert.equal(completer(s, [['2026-10', 3.4], ['2026-11', 3.41], ['2026-12', 9], ['2027-01', NaN]]), 1);
@@ -380,9 +373,13 @@ test('annonce de location collée : loyer ramené hors charges', () => {
   const r = C.lireAnnonce('Appartement T2 40,5 m² meublé\nLyon 69003\n850 € CC\ndont 60 € de charges\nDépôt de garantie 1 580 €\nHonoraires charge locataire : 525 €\nClasse énergie : C', true);
   assert.equal(r.loyer, 790); assert.equal(r.charges, 60); assert.equal(r.depot, 1580); assert.equal(r.honoraires, 525); assert.equal(r.bail, 'meuble'); assert.equal(r.surface, 40.5);
 });
-test('déclencheur : au taux annoncé, le prix courant devient gagnant', () => {
-  const u = L.USAGES[0], prix = dijon.pa * u.surface, d = L.declencheur(dijon, u, prix, {}, ctx2);
-  if (d.seul != null) assert.ok(L.seuil(dijon, u, { taux: d.seul }, ctx2) >= prix * 0.995);
-  const [r, t] = L.declencheur(dijon, u, prix, {}, ctx2).avec ?? [null]; if (r) assert.ok(L.seuil(dijon, u, { taux: t }, ctx2) >= prix * (1 - r / 100) * 0.995);
-  assert.ok(d.seul != null || d.avec);
+
+test('épreuves : le prix annoncé les fait passer, le taux seul ne crée pas de marge', async () => {
+  const V = await import('../site/js/valeur.js'), o = { type: 'app', surface: 45, pieces: 2, prix: 45 * dijon.pa }, cle = (r, k) => V.epreuves(r, dijon).find((x) => x.cle === k).ok;
+  const r = V.rentabilite(o, {}, dijon, ctx2), bon = V.prixDesEpreuves(o, {}, dijon, ctx2);
+  assert.equal(V.epreuves(r, dijon).length, 5);
+  assert.ok(r.pireGain < r.meilleur.gain, 'le pire doit être pire');
+  assert.ok(!cle(r, 'marge'));
+  assert.ok(!cle(V.rentabilite(o, { taux: 1 }, dijon, ctx2), 'marge'));
+  if (bon > 2000) for (const k of ['rendement', 'marge', 'tresorerie', 'pire']) assert.ok(cle(V.rentabilite({ ...o, prix: bon - 300 }, {}, dijon, ctx2), k), k);
 });

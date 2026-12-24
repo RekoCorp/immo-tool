@@ -669,7 +669,7 @@ def charger_secondaires(cache: Path) -> tuple[dict, list]:
             if etat not in ("ok", "recent"):
                 print(f"::warning::{nom} : {message} ({etat})", flush=True)
         donnees[cle] = d["v"]
-        statut.append({"cle": cle, "nom": nom, "url": url, "date": d["date"], "recupere": d["recupere"], "etat": etat})
+        statut.append({"cle": cle, "nom": nom, "url": url, "date": d["date"], "recupere": reussites.get(cle) or d["recupere"], "etat": etat})
         print(f"  {cle:<10} {etat:<7} {d['date']}", flush=True)
     journal.write_text(json.dumps(reussites, sort_keys=True), "utf-8")
     return donnees, statut

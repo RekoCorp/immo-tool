@@ -1,12 +1,12 @@
 // Acheter pour louer à quelqu'un : est-ce que ça se paie tout seul, et à quel prix ?
-import { h, eur, nb, pct, memoire, champ, choix, liste, suggestions, table, montants } from './ui.js';
+import { h, eur, nb, pct, memoire, champ, choix, liste, suggestions, table, montants, externe } from './ui.js';
 import { D, chercherCommune } from './donnees.js';
 import { REGIMES } from './finance.js';
 import { AVIS, HORIZON, SUIVIES, occasion } from './local.js';
 import { TMI, fin, preparerOffre } from './offre.js';
 import { ouCaPasse } from './projet.js';
 import { rappel } from './profil.js';
-import { rentabilite } from './valeur.js';
+import { epreuves, prixDesEpreuves, rentabilite } from './valeur.js';
 
 const bas = (x) => Math.floor(x / 500) * 500, taux = (x) => pct(Math.floor(x * 100) / 100, 2);
 
@@ -36,12 +36,16 @@ export function vueInvestir() {
     const texte = r.passe ? `Le loyer couvre crédit, charges et impôts, avec ${eur(r.reste)} de reste par mois.` : r.feu === 'orange' ? `Le loyer ne couvre pas tout. Vous gagneriez surtout à la revente dans ${r.H.horizon} ans, si les prix montent de ${nb(r.H.haussePrix)} % par an. Il se paie seul à ${eur(bas(r.prixMax))} ou moins.` : r.prixMax > 0 ? `Il manque ${eur(manque)} par mois. Il se paie seul à ${eur(bas(r.prixMax))} ou moins.` : 'Même à prix très bas, le loyer ne couvre pas les charges.';
     const cles = r.passe ? [r.tauxMax && [`Il résiste à un taux de ${taux(r.tauxMax)}`, `contre ${taux(r.H.taux)} compté ici.`], [`Votre prix plafond : ${eur(bas(r.prixMax))}`, 'Au-delà, vous devrez ajouter de l’argent chaque mois.']].filter(Boolean)
       : [r.prixMax > 0 && [`Un prix de ${eur(bas(r.prixMax))}`, `${pct(100 * (1 - r.prixMax / r.prix), 0)} de moins, soit ${eur(r.prixMax / o.surface)}/m².`], r.loyerMin && [`Un loyer de ${eur(r.loyerMin)} hors charges`, `contre ${eur(r.H.loyer)} comptés ici.${r.loyerMin > r.H.loyer * 1.15 && !(o.loyer > 0) ? ' Peu réaliste dans cette ville.' : ''}`], r.tauxMax && [`Un taux de ${taux(r.tauxMax)}`, `contre ${taux(r.H.taux)} aujourd'hui.`], r.apportMin && [`Un apport de ${eur(Math.ceil(r.apportMin / 500) * 500)}`, `contre ${eur(r.H.apport)} comptés ici.`]].filter(Boolean);
+    const ep = epreuves(r, c), reussies = ep.filter((x) => x.ok).length, bon = prixDesEpreuves(o, fin, c, ctx);
     const horizon = +(memoire.lire('suivies', {}).horizon ?? HORIZON), y = occasion(c, { type: o.type, but: 'habiter', surface: o.surface, pieces: o.pieces }, { taux: fin.taux, annees: fin.annees }, ctx, { horizon });
     const autour = r.passe ? [] : ouCaPasse({ but: 'louer', type: o.type, surface: o.surface, pieces: o.pieces }, { ...fin, effortMax: 0, revenus: null }, c, D.communes, ctx, { rayon: 60 });
     corps.replaceChildren(...[
       h('section', { class: `verdict feu ${r.feu}` }, h('h2', { class: 'titre-verdict' }, titre), h('p', {}, texte), !(o.prix > 0) && h('p', { class: 'doux' }, `Calcul au prix courant à ${c.nom}. Saisissez le prix d'une annonce pour un avis précis.`)),
       montants([['Prix maximal pour se payer seul', r.prixMax > 0 ? eur(bas(r.prixMax)) : 'Aucun', r.median ? `prix courant : ${eur(bas(r.median * o.surface))}` : null, 'phare'], [r.passe ? 'Reste par mois' : 'À ajouter par mois', eur(Math.abs(r.reste)), 'après crédit, charges et impôts'], ['Rendement brut', pct(r.brut), `${pct(r.net)} après charges, frais d'achat compris`],
         r.tri != null && ['Gain annuel sur votre apport', pct(r.tri), `revente dans ${r.H.horizon} ans comprise. Une épargne sans risque : 2,5 %`], ['Crédit', `${eur(r.F.pret.total)}/mois`, `${eur(r.F.pret.capital)} sur ${nb(r.H.annees)} ans à ${taux(r.H.taux)}`], r.effort != null && ['Endettement', pct(r.effort, 0), `limite des banques : ${D.regles.credit.effortMax} %`]]),
+      h('section', {}, h('h2', {}, `Cinq épreuves : ${reussies} sur 5`), h('p', { class: 'doux' }, 'Les règles communes à de grands investisseurs, avec vos chiffres. Aucune ne parie sur une hausse des prix. ', externe('https://github.com/RekoCorp/immo-tool/blob/main/docs/audit.md', 'D’où elles viennent')),
+        h('ul', { class: 'alertes' }, ep.map((x) => h('li', { class: x.ok ? 'bon' : 'bloquant' }, h('b', {}, x.ok ? 'Réussie' : 'Ratée'), h('div', {}, h('strong', {}, x.nom), h('span', {}, x.texte))))),
+        h('p', {}, bon > 2000 ? h('strong', {}, `Les épreuves de prix passent toutes à ${eur(bas(bon))} ou moins.`) : 'Aucun prix réaliste ne fait passer toutes les épreuves ici.', bon > 2000 && r.prix > bon ? ` C'est ${pct(100 * (1 - bon / r.prix), 0)} de moins.` : '')),
       h('section', {}, h('h2', {}, r.passe ? 'Vos marges' : 'Ce qui le rendrait rentable'), !r.passe && h('p', { class: 'doux' }, 'Chaque ligne suffit à elle seule.'), h('ul', { class: 'leviers' }, cles.map(([a, b]) => h('li', {}, h('strong', {}, a), h('span', {}, b))))),
       autour.length > 0 && h('section', {}, h('h2', {}, 'Où il se paie seul, au prix courant'), h('p', { class: 'doux' }, `Même bien, à moins de 60 km de ${c.nom}.`), table(['Ville', '#Distance', '#Prix', '#Reste/mois', '#Logements vides'], autour.map((x) => h('tr', {}, h('td', { class: 'long' }, h('button', { type: 'button', class: 'lien', onclick: () => { aller(x.c); scrollTo(0, 0); } }, x.c.nom)), h('td', { class: 'n' }, `${nb(x.km)} km`), h('td', { class: 'n' }, eur(bas(x.e.prix))), h('td', { class: 'n' }, eur(-x.e.cout)), h('td', { class: 'n' }, x.c.vac == null ? '–' : pct(x.c.vac))))),
         h('p', { class: 'doux' }, 'Un prix bas cache souvent une demande faible. Beaucoup de logements vides : cherchez d’abord les locataires.')),

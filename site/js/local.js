@@ -1,6 +1,6 @@
 // Le bon moment, ville par ville : à quel prix acheter devient-il intéressant ? Pur : testé sans navigateur.
 import { fraisAcquisition, prixMax } from './finance.js';
-import { facteurActuel, indiceLocal, DECOTE, comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation, tauxReference } from './analyse.js';
+import { facteurActuel, indiceLocal, DECOTE, comparerLocation, departement, financer, hypotheses, loyerM2, simulerLocation } from './analyse.js';
 
 export const SUIVIES = ['21231', '69123'];
 export const USAGES = [
@@ -35,22 +35,9 @@ export function seuil(commune, o, fin, { regles, meta }, horizon = HORIZON) {
   return prixMax((p) => gagne(p, q, H(p), regles, horizon), 3e6);
 }
 /** À ce prix, l'achat tient-il ses promesses ? */
-export function gagne(p, q, H, regles, horizon) {
+function gagne(p, q, H, regles, horizon) {
   if (q.projet === 'louer') return simulerLocation(p, q, H, regles).some((x) => x.valide && x.tresorerieAn1 >= 0 && x.tresorerieMois >= 0);
   const b = bascule(p, q, H, regles); return b != null && b <= horizon;
-}
-
-/** Ce qui déclenche l'achat au prix courant : un taux, ou une baisse de prix, ou un peu des deux. */
-export function declencheur(commune, usage, prix, fin, { regles, meta }, horizon = HORIZON) {
-  const o = { ...usage, code: commune.code, projet: usage.but }, actuel = fin.taux ?? tauxReference(meta).taux;
-  const taux = (p) => {
-    const ok = (t) => gagne(p, o, hypotheses({ ...o, prix: p }, { ...fin, taux: t }, commune, meta), regles, horizon);
-    if (ok(actuel)) return actuel;
-    if (!ok(0.5)) return null;
-    let a = 0.5, b = actuel; while (b - a > 0.01) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
-    return Math.floor(a * 20) / 20;
-  };
-  return { actuel, seul: taux(prix), avec: [5, 10, 15].map((r) => [r, taux(prix * (1 - r / 100))]).find(([, t]) => t != null && actuel - t <= 1) ?? null };
 }
 
 const coutGarage = (prix, dep, regles) => prix + fraisAcquisition(prix, dep, {}, regles).total;

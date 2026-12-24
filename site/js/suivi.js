@@ -1,13 +1,14 @@
 // Première page : le taux, puis chaque ville suivie. Tout ce qui sert à savoir si c'est le moment, et rien d'autre.
-import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, table, montants } from './ui.js';
-import { D, chercherCommune, marche, serieCommune, seuils, tauxEnDirect } from './donnees.js';
+import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, montants } from './ui.js';
+import { D, chercherCommune, marche, serieCommune, strategies, tauxEnDirect } from './donnees.js';
 import { mensualite } from './finance.js';
 import { loyerM2 } from './analyse.js';
-import { AVIS, GARAGE, HORIZON, SUIVIES, USAGES, barometre, declencheur, evolution, occasion, position, tendanceTaux } from './local.js';
-import { duel, justePrix, tauxSeuil } from './valeur.js';
+import { AVIS, GARAGE, SUIVIES, USAGES, barometre, evolution, occasion, position, tendanceTaux } from './local.js';
+import { duel, justePrix } from './valeur.js';
 import { fin } from './offre.js';
-import { bandesTaux, barometreVille, courbe, fourchette, tendance } from './graphiques.js';
-import { historique, leNational, pts, taux2 } from './marche.js';
+import { barometreVille, courbe, fourchette, tendance } from './graphiques.js';
+import { fraicheur } from './fraicheur.js';
+import { historique, lePrixOuLeTaux, lesConseils, leNational, pts, taux2 } from './marche.js';
 
 const CATEGORIES = [['louer', 'Louer un appartement'], ['vivre-app', 'Acheter un appartement'], ['vivre-mai', 'Acheter une maison'], ['garage', 'Acheter un garage']];
 /** Surfaces affichées pour une location, en plus de celle de « Mes infos ». */
@@ -29,25 +30,10 @@ function carteTaux() {
     j && h('p', {}, h('strong', {}, j.sens > 0 ? 'Une détente se dessine. ' : j.sens < 0 ? 'Une hausse se dessine. ' : 'Pas de mouvement net en vue. '), `Les États de la zone euro empruntent à ${taux2(j.taux)} au ${periode(j.date)}, ${pts(j.d)} en trois mois. Les banques suivent en général, avec retard.`));
 }
 
-/** Le taux qu'il faudrait : la fourchette des grandes villes, puis chaque ville suivie. */
-function carteSeuils(x, villes, ctx) {
-  const t = D.meta.taux.at(-1)[1], G = [{ ...USAGES[0] }, { ...USAGES[2], but: 'gain' }], dit = (v) => v == null ? 'aucun' : v >= 8 ? 'tous' : taux2(v), plage = (r) => `entre ${taux2(Math.max(0, r.troisQuarts))} et ${taux2(r.quart)}`;
-  const v = x?.habiter, g = x?.gain, seul = x?.louer?.marche?.parts.find(([a]) => a >= Math.round(t * 2) / 2)?.[1];
-  return h('section', { class: 'bloc baro' }, h('h2', {}, 'À quel taux ça devient rentable'),
-    v?.marche && g?.marche && bandesTaux([['Pour y vivre', v.marche], ['Pour louer', g.marche]], t),
-    v?.marche && h('p', {}, h('strong', {}, `Acheter pour y vivre : ${plage(v.marche)}`), `, ou ${plage(v.nego)} en négociant 10 %.`),
-    g?.marche && h('p', {}, h('strong', {}, `Acheter pour louer : ${plage(g.marche)}`), ', à long terme, en complétant chaque mois.'),
-    h('details', {}, h('summary', {}, 'Mes villes et le détail'),
-      villes.length > 0 && table(['Taux maximal', '#Y vivre', '#Négocié', '#Louer'], villes.map((c) => h('tr', {}, h('td', { class: 'long' }, c.nom), ...[[G[0], 0], [G[0], 10], [G[1], 0]].map(([u, r]) => { const y = tauxSeuil(c, u, r, ctx, +S.horizon); return h('td', { class: `n${y != null && y >= t ? ' baisse' : ''}` }, y === undefined ? '–' : dit(y)); })))),
-      h('p', { class: 'doux' }, 'En vert : le taux actuel suffit déjà. « Négocié » : 10 % sous le prix courant.'),
-      seul != null && h('p', {}, h('strong', {}, 'Un loyer qui paie tout, sans rien ajouter ?'), ` Au prix affiché et au taux actuel, c'est possible dans ${seul < 1 ? 'moins de 1' : nb(seul)} % des grandes villes. C'est le prix d'achat qui décide, plus que le taux.`),
-      v?.marche && h('p', { class: 'doux' }, `Les fourchettes couvrent la moitié centrale des ${nb(v.marche.n)} villes de plus de 20 000 habitants. Pour y vivre : 60 m², mieux que louer en ${HORIZON} ans. Pour louer : 45 m², au moins 4 % de gain par an, revente dans 15 ans comprise. Apport de 10 %, prix et loyers à +1 % par an.`)));
-}
-
 export function vueSuivi() {
   Object.assign(S, { villes: [...SUIVIES], horizon: '8', garages: {}, baro: 'louer', ...memoire.lire('suivies', {}) });
   if (!CATEGORIES.some(([k]) => k === S.baro)) S.baro = 'louer';
-  const ctx = { regles: D.regles, meta: D.meta }, zone = h('section', { class: 'barometres' }), suite = h('div', { class: 'resultats' }), credit = h('div', {}, carteTaux()), seuil = h('div'), frais = h('p', { class: 'doux', role: 'status' }), P = memoire.lire('projet', {});
+  const ctx = { regles: D.regles, meta: D.meta }, zone = h('section', { class: 'barometres' }), suite = h('div', { class: 'resultats' }), credit = h('div', {}, carteTaux()), frais = h('p', { class: 'doux', role: 'status' }), P = memoire.lire('projet', {});
   const retirer = (c) => h('button', { type: 'button', class: 'lien', 'aria-label': `Ne plus suivre ${c.nom}`, onclick: () => { S.villes = S.villes.filter((x) => x !== c.code); garder(); dessiner(); } }, 'Retirer');
   const tete = (c, chiffre) => h('div', { class: 'baro-tete' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)), h('p', { class: 'chiffre' }, chiffre));
   const vide = (c, texte) => h('section', { class: 'bloc baro' }, tete(c, '–'), h('p', { class: 'doux' }, texte), retirer(c));
@@ -70,11 +56,10 @@ export function vueSuivi() {
   function cadranAcheter(c, u) {
     const b = barometre(c, u, NEUTRE(), ctx, +S.horizon), va = b?.avant;
     if (!b) return vide(c, 'Pas assez de ventes publiées ici pour un baromètre fiable.');
-    const j = justePrix(c, u, ctx, +S.horizon), x = declencheur(c, u, b.prix, NEUTRE(), ctx, +S.horizon), manque = (v) => Math.round(v) > 0 ? `il manquait ${pct(v, 0)}` : 'le compte y était';
-    const declic = b.baisse <= 0 ? null : x.seul != null && x.actuel - x.seul <= 2.5 ? `un crédit à ${taux2(x.seul)}, sans baisse de prix` : x.avec ? `des prix ${x.avec[0]} % plus bas et un crédit à ${taux2(x.avec[1])}` : null;
+    const j = justePrix(c, u, ctx, +S.horizon), manque = (v) => Math.round(v) > 0 ? `il manquait ${pct(v, 0)}` : 'le compte y était';
     return h('section', { class: 'bloc baro' }, tete(c, `${eur(b.pm2)}/m²`),
       h('p', { class: 'baro-avis' }, h('strong', {}, AVIS[b.avis].titre), h('span', { class: 'doux' }, 'prix estimé')), barometreVille(b, `${c.nom} : ${AVIS[b.avis].titre}`),
-      h('p', {}, h('strong', {}, b.baisse > 0 ? `À viser : ${eur(rond(b.seuilM2))}/m² ou moins` : 'Déjà sous le prix à viser'), b.baisse > 0 ? `, soit ${pct(b.baisse, 0)} de moins.` : '.', declic && ` Sinon, le déclencheur : ${declic}.`),
+      h('p', {}, h('strong', {}, b.baisse > 0 ? `À viser : ${eur(rond(b.seuilM2))}/m² ou moins` : 'Déjà sous le prix à viser'), b.baisse > 0 ? `, soit ${pct(b.baisse, 0)} de moins.` : '.'),
       va && h('p', { class: 'doux' }, `Il y a un an, ${manque(va.baisse)} : `, b.sens > 0 ? 'le bon moment se rapproche.' : b.sens < 0 ? 'le bon moment s’éloigne.' : 'peu de changement.'),
       j && h('h3', {}, 'Combien ça devrait coûter'), j && fourchette(j),
       j && h('p', {}, h('strong', {}, `Entre ${eur(rond(j.bas))} et ${eur(rond(j.haut))}/m².`), ' ', j.ecart > 0.5 ? `Le prix actuel est ${pct(j.ecart, 0)} trop haut.` : j.ecart < -0.5 ? `Le prix actuel est ${pct(-j.ecart, 0)} sous la fourchette.` : 'Le prix actuel est dans la fourchette.'),
@@ -98,7 +83,6 @@ export function vueSuivi() {
   const ajouter = () => S.villes.length >= MAX ? h('p', { class: 'doux' }, `${MAX} villes au plus : retirez-en une pour en ajouter une autre.`)
     : suggestions('Ajouter une ville', '', async (q) => chercherCommune(q), (x) => { if (x && !S.villes.includes(x.code)) { S.villes = [...S.villes, x.code]; garder(); dessiner(); } }, { exemple: 'Nom ou code postal' });
 
-  let fr = null;
   function dessiner() {
     const u = USAGES.find((x) => x.cle === S.baro), l = S.villes.map((x) => D.parCode.get(x)).filter(Boolean), acheter = u && u.type !== 'gar';
     zone.replaceChildren(...[
@@ -107,7 +91,6 @@ export function vueSuivi() {
       ajouter(),
       acheter && choix(S, 'horizon', 'Si j’achète, je compte rester', [['5', '5 ans'], ['8', '8 ans'], ['12', '12 ans'], ['20', '20 ans']], () => { garder(); dessiner(); }),
       h('p', { class: 'doux' }, !u ? `Loyers d'annonce estimés par l'ANIL. Achat : crédit, charges et taxe foncière, avec 10 % d'apport. Une partie du crédit rembourse votre bien, d'où le baromètre d'achat, qui compte tout.` : acheter ? `Curseur jaune : aujourd'hui. Repère vide : il y a un an. Prix ramenés au ${periode(D.meta.indices.ensemble.at(-1)[0])}, dernier indice publié.` : 'Prix médian des garages et parkings vendus seuls. Quelques caves peuvent s’y glisser.')].filter(Boolean));
-    seuil.replaceChildren(carteSeuils(fr, l, ctx));
     tracer(u, l, acheter);
   }
 
@@ -124,11 +107,10 @@ export function vueSuivi() {
   }
   dessiner();
   const national = h('div', { class: 'resultats' });
-  marche().then((m) => { if (!m) throw new Error('absent'); national.replaceChildren(leNational(m), historique(m)); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
+  Promise.all([marche(), strategies().catch(() => null)]).then(([m, s]) => { if (!m) throw new Error('absent'); const prix = lePrixOuLeTaux(m), test = lesConseils(s); if (test) prix.append(test); national.replaceChildren(prix, leNational(m), historique(m)); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
   const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux des crédits relu en direct à l’instant. ' : '', `${direct ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), '.');
   dire(false);
-  seuils().then((x) => { fr = x; dessiner(); }).catch(() => {});
   // Les taux bougent entre deux collectes : on les relit à chaque ouverture. Sans réponse, les chiffres déjà affichés restent bons.
   tauxEnDirect().then(({ lu, ajouts }) => { dire(lu); if (ajouts) { credit.replaceChildren(carteTaux()); dessiner(); } });
-  return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, seuil, zone, suite, national];
+  return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, zone, suite, national, h('section', {}, fraicheur())];
 }

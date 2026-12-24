@@ -63,8 +63,8 @@ jobs:
         run: python scripts/controler.py donnees
       - name: Rejouer les clients témoins
         run: node scripts/clients.mjs donnees
-      - name: Calculer les taux qui rendent l'achat gagnant
-        run: node scripts/seuils.mjs donnees
+      - name: Comparer les conseils, ville par ville
+        run: node scripts/comparer.mjs donnees
       - name: Guetter un changement de niveau
         id: veille
         if: steps.collecte.outputs.faite == 'oui'

@@ -4,7 +4,7 @@ import { jugerTaux } from './analyse.js';
 import { AVIS, HORIZON, viser, tendanceCredit, tendanceTaux } from './local.js';
 import { fin, preparerOffre, TMI } from './offre.js';
 import { evaluer, histoire, ouCaPasse } from './projet.js';
-import { indicateurs, surfaceFinancable, prixSurRevenu, baisseEquivalente, scoreHistorique, epreuve, niveau } from './moment.js';
+import { indicateurs, surfaceFinancable, prixSurRevenu, baisseEquivalente, scoreHistorique, epreuve, niveau, prixOuTaux } from './moment.js';
 import { courbe, jauge } from './graphiques.js';
 
 export const pts = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} point`;
@@ -17,6 +17,27 @@ const P = { but: 'habiter', type: 'app', ...memoire.lire('projet', {}) };
 export const taux2 = (x) => pct(x, 2);
 const duree = (mois) => { const a = Math.floor(mois / 12), m = mois % 12; return [a && `${a} an${a > 1 ? 's' : ''}`, m && `${m} mois`].filter(Boolean).join(' et '); };
 const dansMois = (n) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); };
+
+/** Le prix ou le taux : ce qui compte vraiment, chiffres à l'appui. */
+export function lePrixOuLeTaux(m) {
+  const t = D.meta.taux.at(-1)[1], x = prixOuTaux(m), pt = baisseEquivalente(t - 1, 1), petit = baisseEquivalente(t - 0.2, 0.2);
+  return h('section', {}, h('h2', {}, 'Le prix ou le taux ?'), h('p', {}, h('strong', {}, 'Le prix d’abord.'), ' Il est fixé pour toujours. Un taux peut se renégocier s’il baisse, contre des frais.'),
+    h('ul', { class: 'leviers' },
+      h('li', {}, h('strong', {}, `1 point de taux vaut environ ${pct(pt, 0)} du prix`), h('span', {}, `À mensualité égale sur 25 ans. Obtenir 0,20 point de moins à la banque vaut ${pct(petit, 0)} de rabais : utile, mais bien moins que négocier le prix.`)),
+      x && h('li', {}, h('strong', {}, 'Ce que dit l’histoire'), h('span', {}, `Achats de ${x.de} à ${x.a}, gain sur ${x.duree} ans, inflation déduite. Prix bas face aux revenus : ${evo(x.prix.bas)} par an. Prix hauts : ${evo(x.prix.haut)}. Taux bas : ${evo(x.taux.bas)}. Taux hauts : ${evo(x.taux.haut)}. ${Math.abs(x.prix.bas - x.prix.haut) > Math.abs(x.taux.bas - x.taux.haut) ? 'Le prix annonçait mieux la suite que le taux. ' : ''}Peu de cycles : une tendance, pas une loi.`)),
+      h('li', {}, h('strong', {}, 'À quoi sert le taux alors ?'), h('span', {}, `À négocier : visez ${taux2(t)} ou moins, la moyenne signée. Et à savoir si vous pouvez payer. `, h('a', { href: '#pret' }, 'Comparer des prêts')))));
+}
+
+const NOMS = { base: 'Prix courant, taux moyen', taux02: 'Taux négocié : 0,2 point de moins', taux1: 'Taux 1 point plus bas', prix10: 'Prix négocié : 10 % de moins', prix20: 'Prix 20 % plus bas', apport30: 'Apport de 30 % au lieu de 10 %', ville: 'Villes où le loyer net dépasse le taux' };
+/** Les conseils des investisseurs, rejoués dans toutes les grandes villes. */
+export function lesConseils(s) {
+  if (!s?.strategies?.length) return null;
+  const g = (x) => (x == null ? '–' : x <= -99 ? 'perte totale' : evo(x)), base = s.strategies[0];
+  return h('details', {}, h('summary', {}, `Quel conseil rapporte le plus ? Testé dans ${s.villes} villes`),
+    h('p', {}, 'Un deux-pièces de 45 m² loué pendant 15 ans. Gain par an sur votre argent, impôts compris, ville médiane.'),
+    table(['Ce que vous faites', '#Gain', '#Au pire', '#Perdants'], s.strategies.map((x) => h('tr', { class: x === base ? 'doux' : null }, h('td', { class: 'long' }, NOMS[x.cle] ?? x.cle, x.cle === 'ville' && ` (${x.n})`), h('td', { class: 'n' }, g(x.gain)), h('td', { class: 'n' }, g(x.pire)), h('td', { class: 'n' }, pct(x.perd, 0))))),
+    h('p', { class: 'doux' }, '« Au pire » : loyer 10 % plus bas, prix et loyers immobiles pendant 15 ans. « Perdants » : part des villes où ce scénario fait perdre de l’argent.'));
+}
 
 /** Ce qui va faire bouger les prix à viser. */
 export function leNational(m) {

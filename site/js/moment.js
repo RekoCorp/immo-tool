@@ -80,3 +80,15 @@ export function indicateurs(meta, marche) {
     { cle: 'revenu', nom: 'Prix comparés aux revenus', v: pr[1], date: pr[0], sens: sens(pr[1], 1.1, 1.3) },
   ];
 }
+
+/**
+ * Prix ou taux : lequel annonçait un bon achat ? Pour chaque année depuis 1970, gain réel des logements sur `duree` ans,
+ * selon que l'année comptait parmi le tiers le plus bas ou le plus haut, en prix comparés aux revenus puis en taux.
+ */
+export function prixOuTaux(marche, duree = 10) {
+  const par = (s, k) => new Map([...parAn(s, k)].filter(([, l]) => l.length).map(([a, l]) => [a, moyenne(l)])), reel = par(marche.prix.serie.filter((p) => p[0] <= marche.prix.eurosDe), 2), taux = par(marche.etat, 1), cher = new Map(prixSurRevenu(marche).map(([a, v]) => [+a, v]));
+  const l = [...reel.keys()].filter((a) => reel.has(a + duree) && taux.has(a) && cher.has(a)).map((a) => ({ a, gain: 100 * ((reel.get(a + duree) / reel.get(a)) ** (1 / duree) - 1), prix: cher.get(a), taux: taux.get(a) }));
+  if (l.length < 30) return null;
+  const tiers = (k) => { const t = [...l].sort((x, y) => x[k] - y[k]), n = Math.floor(t.length / 3), g = (x) => moyenne(x.map((y) => y.gain)); return { bas: g(t.slice(0, n)), haut: g(t.slice(-n)) }; };
+  return { n: l.length, de: l[0].a, a: l.at(-1).a, duree, prix: tiers('prix'), taux: tiers('taux') };
+}

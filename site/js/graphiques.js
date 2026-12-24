@@ -176,18 +176,3 @@ export function fourchette(j) {
   rendre.set(boite, f); observateur.observe(boite);
   return boite;
 }
-
-/** Fourchettes de taux qui rendent l'achat gagnant, face au taux du moment. */
-export function bandesTaux(lignes, actuel) {
-  const boite = h('div', { class: 'graphe' }), max = Math.min(8, Math.ceil(Math.max(actuel, ...lignes.map(([, r]) => r.quart)) + 0.5));
-  const f = (L) => {
-    const g = 84, X = (v) => g + (L - g - 10) * Math.max(0, v) / max, bas = 22 + lignes.length * 30, x = X(actuel), pas = max > 6 ? 2 : 1, dit = (v) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} %`;
-    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} ${bas + 24}`, height: bas + 24, role: 'img', 'aria-label': `Taux actuel ${dit(actuel)}. ${lignes.map(([t, r]) => `${t} : de ${dit(Math.max(0, r.troisQuarts))} à ${dit(r.quart)}`).join('. ')}` },
-      lignes.map(([t, r], i) => [s('text', { x: 0, y: 39 + i * 30, class: 'fort' }, t), s('rect', { x: X(r.troisQuarts), y: 24 + i * 30, width: Math.max(3, X(r.quart) - X(r.troisQuarts)), height: 20, fill: 'var(--r3)' })]),
-      s('line', { x1: g, x2: L - 10, y1: bas, y2: bas, stroke: 'var(--encre)', 'stroke-width': 2 }),
-      Array.from({ length: Math.floor(max / pas) + 1 }, (_, i) => [s('line', { x1: X(i * pas), x2: X(i * pas), y1: bas, y2: bas + 6, stroke: 'var(--encre)', 'stroke-width': 1.5 }), s('text', { x: X(i * pas), y: bas + 19, 'text-anchor': 'middle' }, `${i * pas} %`)]),
-      s('line', { x1: x, x2: x, y1: 14, y2: bas, stroke: 'var(--jaune)', 'stroke-width': 3 }), s('text', { x, y: 10, 'text-anchor': x > L - 60 ? 'end' : 'middle', class: 'fort' }, `Aujourd'hui ${dit(actuel)}`)));
-  };
-  rendre.set(boite, f); observateur.observe(boite);
-  return boite;
-}
