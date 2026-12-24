@@ -121,3 +121,5 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--fond); 
 form > section + section { margin-top: 1rem; } .liens a { display: inline-block; padding: .125rem 0; }
 .barometres > .champ { max-width: 32rem; }
 @media (max-width: 30rem) { .onglets { gap: 0 .875rem; } .onglets a { font-size: .9375rem; } }
+.tailles .montants { grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: .75rem; } .tailles .montants .phare { padding: .5rem; }
+.montants dd, .verdict, .leviers { overflow-wrap: anywhere; }

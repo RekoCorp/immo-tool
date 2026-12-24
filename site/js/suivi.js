@@ -12,7 +12,7 @@ import { historique, lePrixOuLeTaux, lesConseils, leNational, pts, taux2 } from 
 
 const CATEGORIES = [['louer', 'Louer un appartement'], ['vivre-app', 'Acheter un appartement'], ['vivre-mai', 'Acheter une maison'], ['garage', 'Acheter un garage']];
 /** Surfaces affichées pour une location, en plus de celle de « Mes infos ». */
-export const TAILLES = [35, 55];
+export const TAILLES = [35, 55, 60];
 const MAX = 6, S = {};
 const garder = () => memoire.ecrire('suivies', { ...S });
 const rond = (x) => Math.floor(x / 10) * 10;
@@ -43,9 +43,9 @@ export function vueSuivi() {
     const voulue = P.surface > 0 && !TAILLES.includes(P.surface) ? [P.surface] : [], irl = D.meta.irl;
     const l = [...TAILLES, ...voulue].sort((a, b) => a - b).map((m) => { const pieces = m <= 50 ? 2 : 3; return { m, m2: loyerM2(c, 'app', pieces, m), d: duel(c, { type: 'app', surface: m, pieces }, NEUTRE(), ctx) }; });
     if (!l[0].m2) return vide(c, 'Pas de loyer publié pour cette ville.');
-    const ref = l.find((x) => x.m === (voulue[0] ?? TAILLES.at(-1))), ecart = ref.d?.ecart ?? 0, loyer = (x) => x.d?.louer ?? x.m2 * x.m;
-    return h('section', { class: 'bloc baro' }, h('div', { class: 'baro-tete' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)), h('span', { class: 'doux' }, 'charges comprises')),
-      montants(l.map((x) => [`${nb(x.m)} m²`, `${eur(loyer(x))}/mois`, x.d ? `l'acheter : ${eur(x.d.acheter)}/mois` : `${eur(x.m2)}/m²`, x === ref && voulue.length ? 'phare' : null])),
+    const ref = l.find((x) => x.m === (voulue[0] ?? TAILLES.at(-1))), ecart = ref.d?.ecart ?? 0, loyer = (x) => x.m2 * x.m;
+    return h('section', { class: 'bloc baro' }, h('div', { class: 'baro-tete' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)), h('span', { class: 'doux' }, 'loyer par mois, charges comprises')),
+      h('div', { class: 'tailles' }, montants(l.map((x) => [`${nb(x.m)} m²`, eur(loyer(x)), x.d ? `acheter : ${eur(x.d.acheter)}` : `${eur(x.m2)}/m²`, x === ref && voulue.length ? 'phare' : null]))),
       ecart > 0 && h('p', {}, h('strong', {}, `Louer ${nb(ref.m)} m² coûte ${eur(ecart)} de moins par mois que l'acheter.`), ` Mis de côté, cela fait ${eur(Math.round(ecart * 36 / 100) * 100)} d'apport en trois ans.`),
       ecart < 0 && h('p', {}, h('strong', {}, `Acheter ${nb(ref.m)} m² coûte moins cher par mois que le louer.`), ' Regardez « Acheter un appartement ».'),
       h('p', { class: 'doux' }, [c.enc ? 'Loyers plafonnés par la loi, quartier par quartier.' : 'Pas de plafond légal de loyer ici.', c.tendue ? 'Zone tendue : un mois de préavis pour partir.' : 'Préavis de trois mois en location vide.', irl?.length > 4 && `Une hausse de loyer en cours de bail ne peut pas dépasser ${pct(100 * (irl.at(-1)[1] / irl.at(-5)[1] - 1), 2)}.`].filter(Boolean).join(' ')),

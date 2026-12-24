@@ -11,11 +11,11 @@ export function vuePret() {
   const res = h('div', { class: 'resultats', 'aria-live': 'polite' }), ref = tauxReference(D.meta);
   let t; const change = () => { memoire.ecrire('fin', fin); memoire.ecrire('pret', p0); clearTimeout(t); t = setTimeout(montrer, 250); };
   const montrer = () => {
-    const annees = Math.min(30, Math.max(1, Math.round(fin.annees ?? 25))), taux = fin.taux ?? ref.taux, assurance = fin.assurance ?? 0.3, R = D.regles.credit;
+    const annees = Math.min(30, Math.max(1, Math.round(fin.annees ?? 25))), borne = (x, max) => Math.min(max, Math.max(0, x)), taux = borne(fin.taux ?? ref.taux, 25), assurance = borne(fin.assurance ?? 0.3, 5), R = D.regles.credit;
     const maxMens = fin.revenus ? Math.max(0, fin.revenus * R.effortMax / 100 - (fin.credits ?? 0)) : null;
     const capPour = (a, tx = taux) => { const m = pret({ capital: 1e5, taux: tx, annees: a, assurance }).total; return 1e5 * maxMens / m; };
-    const capital = p0.capital ?? (maxMens ? Math.floor(capPour(annees) / 1000) * 1000 : 200000);
-    const frais = p0.frais ?? 500 + capital * 0.012, x = pret({ capital, taux, annees, assurance, frais }), u = tauxUsure(D.meta, annees), effort = fin.revenus ? 100 * (x.total + (fin.credits ?? 0)) / fin.revenus : null;
+    const capital = p0.capital > 0 ? Math.min(p0.capital, 1e8) : (maxMens ? Math.floor(capPour(annees) / 1000) * 1000 : 0) || 200000;
+    const frais = p0.frais >= 0 && p0.frais != null ? p0.frais : 500 + capital * 0.012, x = pret({ capital, taux, annees, assurance, frais }), u = tauxUsure(D.meta, annees), effort = fin.revenus ? 100 * (x.total + (fin.credits ?? 0)) / fin.revenus : null;
     const durees = [10, 15, 20, 25], ecart = fin.taux != null ? fin.taux - ref.taux : null;
     const verdict = fin.taux == null ? ['Saisissez le taux de votre devis pour le juger', `En attendant, le calcul utilise le taux moyen des crédits signés en ${periode(ref.date)} : ${pct(ref.taux, 2)}.`]
       : u && !usurePerimee(D.meta) && x.taeg > u.usure ? ['Ce prêt dépasse le taux légal maximal', `TAEG de ${pct(x.taeg, 2)} pour un plafond de ${pct(u.usure, 2)}. La banque ne peut pas l'accorder : négociez l'assurance et les frais.`]

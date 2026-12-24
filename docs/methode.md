@@ -88,6 +88,7 @@ Les seuils de 10 % et de 6 % sont des choix de prudence de l'outil, pas des vér
 
 ### Loyer et prix selon la surface
 
+Les loyers sont affichés pour 35, 55 et 60 m² (`TAILLES` dans `site/js/suivi.js`), plus la surface de « Mes infos ».
 L'ANIL publie le loyer d'un petit appartement (37 m²) et d'un grand (72 m²). L'outil en tire une courbe par ville.
 Contrôle : elle retrouve le troisième loyer publié, à 52 m², avec 1,2 % d'erreur médiane sur 34 900 communes.
 Sous 30 m², le prix d'achat est lui aussi relevé, de l'écart mesuré dans les ventes de la ville, 15 % à défaut.
