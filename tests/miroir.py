@@ -104,6 +104,15 @@ def xls(feuilles) -> bytes:
 
 def reponse(chemin: str):
     c = unquote(chemin)
+    if "melodi" in c:
+        o = [{"dimensions": {"GEO": f"2026-COM-{k}", "TIME_PERIOD": "2023", "FILOSOFI_MEASURE": "MED_SL"}, "measures": {"OBS_VALUE_NIVEAU": {"value": v} if v else {}}}
+             for k, v in {"21231": 25140.0, "69123": 26500.0, "69266": 22900.0, "42218": 20900.0, "87085": 21600.0, "49007": 23100.0, "29019": 24100.0, "26190": None}.items()]
+        page = 2 if c.endswith("page=2") else 1
+        return json.dumps({"observations": o[:4] if page == 1 else o[4:], "paging": {"next": "x"} if page == 1 else {}}).encode()
+    if "DF_HOUSE_PRICES" in c:
+        return ("REF_AREA,FREQ,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE\n" + "\n".join(
+            f"FRA,Q,{m},PT,{a}-Q{t},{base + 25 * math.sin((a - 1970) / 9):.4f}" for m, base in (("HPI_RPI_AVG", 110), ("HPI_YDH_AVG", 95))
+            for a in range(1975, 2027) for t in range(1, 5) if (a, t) <= (2026, 3))).encode()
     if "demandes-de-valeurs-foncieres-geolocalisees" in c:
         t = [f"DVF {a}" for a in range(2021, 2026)] + ["DVF juillet 2021 - juin 2026 - fichier unique"]
         return json.dumps({"resources": [{"title": x, "format": "csv.gz", "url": f"https://static.test/dvf-{x[4:8]}.csv.gz"} for x in t]}).encode()
@@ -235,6 +244,7 @@ def lancer():
     threading.Thread(target=s.serve_forever, daemon=True).start()
     os.environ["IMMO_MIROIR"] = f"http://127.0.0.1:{s.server_port}"
     os.environ["IMMO_MIN_VENTES"] = "100"
+    os.environ["IMMO_MIN_REVENUS"] = "5"
     return s
 
 

@@ -44,6 +44,9 @@ SERIE_PRODUCTION = "M.FR.B.A2C.A.B.A.2250.EUR.P"
 BRI = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_SPP/1.0/Q.FR.{}.628?format=csv"
 OCDE = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/"
         "FRA.M.IRLT.PA.....?startPeriod=1960-01&format=csvfile")
+OCDE_VALEUR = ("https://sdmx.oecd.org/public/rest/data/OECD.ECO.MPD,DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES,1.0/"
+               "FRA.Q.HPI_RPI_AVG+HPI_YDH_AVG.?startPeriod=1970-Q1&format=csvfile")
+REVENUS = "https://api.insee.fr/melodi/data/DS_FILOSOFI_CC?GEO=COM&FILOSOFI_MEASURE=MED_SL&maxResult=10000&page={}"
 IGEDD = "https://www.igedd.developpement-durable.gouv.fr/"
 VENTES_12 = "https://www.cgedd.fr/nombre-vente-maison-appartement-ancien.xls"
 IRL = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001515333?startPeriod=2008-Q1"
@@ -81,7 +84,7 @@ def ouvrir(url: str, essais: int = 4):
         try:
             req = urllib.request.Request(_url(url), headers={
                 "User-Agent": "prix-plafond/1.0 (open data immobilier)",
-                "Accept-Language": "fr"})
+                "Accept-Language": "fr", **({"Accept": "application/json"} if "/melodi/" in url else {})})
             return urllib.request.urlopen(req, timeout=120)
         except Exception as e:                      # noqa: BLE001
             code = getattr(e, "code", None)
@@ -497,6 +500,38 @@ def source_tlv() -> dict:
     return {"date": r["last_modified"][:10], "v": v}
 
 
+def source_revenus() -> dict:
+    """Niveau de vie médian par commune (INSEE, Filosofi), en euros par an et par équivalent adulte."""
+    par_an: dict = defaultdict(dict)
+    for page in range(1, 40):
+        d = json.loads(lire(REVENUS.format(page)))
+        for o in d.get("observations") or []:
+            v = ((o.get("measures") or {}).get("OBS_VALUE_NIVEAU") or {}).get("value")
+            code = o["dimensions"]["GEO"].split("-")[-1]
+            if v and len(code) == 5:
+                par_an[o["dimensions"]["TIME_PERIOD"]][code] = round(float(v))
+        if not (d.get("paging") or {}).get("next"):
+            break
+    an = max(par_an)
+    if len(par_an[an]) < int(os.environ.get("IMMO_MIN_REVENUS", 15000)) or not 12000 < statistics.median(par_an[an].values()) < 45000:
+        raise RuntimeError(f"revenus par commune incomplets : {len(par_an[an])}")
+    return {"date": an, "v": par_an[an]}
+
+
+def source_valeur() -> dict:
+    """Prix comparés aux loyers et aux revenus, 100 = moyenne de long terme (OCDE)."""
+    out: dict = {"loyer": [], "revenu": []}
+    for l in lignes_csv(lire(OCDE_VALEUR)):
+        v = nombre(l["OBS_VALUE"])
+        if v:
+            out["loyer" if l["MEASURE"] == "HPI_RPI_AVG" else "revenu"].append([l["TIME_PERIOD"].replace("Q", "T"), round(v, 1)])
+    for s in out.values():
+        s.sort()
+        if len(s) < 100 or not 40 < s[-1][1] < 250:
+            raise RuntimeError("repères de valeur incomplets")
+    return {"date": out["revenu"][-1][0], "v": out}
+
+
 def source_irl() -> dict:
     obs = sorted([m[0].replace("Q", "T"), float(m[1])] for m in re.findall(r'TIME_PERIOD="(\d{4}-Q\d)"[^>]*?OBS_VALUE="([\d.]+)"', lire(IRL).decode()))
     if len(obs) < 20 or not 100 < obs[-1][1] < 250:
@@ -580,6 +615,8 @@ SECONDAIRES = {
     "tlv": (source_tlv, "Communes en zone tendue (ministère de la Transition écologique)", "https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-tlv-1"),
     "irl": (source_irl, "Indice de référence des loyers (INSEE)", "https://www.insee.fr/fr/statistiques/serie/001515333"),
     "jour": (source_jour, "Taux à 10 ans des États de la zone euro, chaque jour (BCE)", "https://data.ecb.europa.eu/data/datasets/YC"),
+    "revenus": (source_revenus, "Niveau de vie médian par commune (INSEE, Filosofi)", "https://www.insee.fr/fr/statistiques/8984752"),
+    "valeur": (source_valeur, "Prix comparés aux loyers et aux revenus, France (OCDE)", "https://www.oecd.org/en/data/indicators/housing-prices.html"),
     "indices": (source_indices, "Indices Notaires-INSEE des prix des logements anciens", "https://www.insee.fr/fr/statistiques/serie/010567059"),
     "taux": (source_taux, "Taux moyen des nouveaux crédits immobiliers, hors renégociations (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
     "production": (source_production, "Montant des nouveaux crédits immobiliers (BCE, Banque de France)", "https://data.ecb.europa.eu/data/datasets/MIR"),
@@ -693,7 +730,7 @@ def controles(ventes: dict, sec: dict) -> list[dict]:
 COLONNES = ["code", "nom", "dep", "cp", "pop", "lat", "lon",
             "pa", "na", "npa", "e1a", "e5a", "pm", "nm", "npm", "e1m", "e5m",
             "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone", "ca", "cm",
-            "pg", "ng", "npg", "e1g", "e5g", "tendue", "enc"]
+            "pg", "ng", "npg", "e1g", "e5g", "tendue", "enc", "rev"]
 
 
 def ecart_etalab(vs: list, officiel, i: int):
@@ -746,7 +783,7 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
                        vac, prend("fiscalite"), prend("zonage"),
                        ecart_etalab(vs["app"], sec["etalab"].get(code), 0), ecart_etalab(vs["mai"], sec["etalab"].get(code), 2),
                        rg["pm2"], rg["n"], rg["np"], rg["e1"], rg["e5"], int(code in tendues or parent in tendues or (ville and any(arrondissement_vers_ville(x) == code for x in tendues))),
-                       int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"])))])
+                       int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"]))), prend("revenus")])
         if any(vs.values()):
             ecrire(sortie / "communes" / f"{code}.json", {t: {**series(vs[t]), **({"chasse": x} if t != "gar" and (x := chasse(vs[t], fin)) else {})} for t in TYPES})
             if not ville:
@@ -770,7 +807,7 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
     meta = {"genere": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "dvfAnnees": annees, "dvfFin": fin,
             "dvfDebut": min(v[0] for t in national.values() for v in t), "controles": verifs, "prixMoyen": round(prix_moyen),
             "nbVentes": len(national["app"]) + len(national["mai"]), "nbGarages": len(national["gar"]), "sources": statut,
-            "indices": fm, "indicesLocaux": sec["indices"], "taux": sec["taux"]["serie"], "usure": sec["usure"], "irl": sec["irl"], "jour": sec["jour"],
+            "indices": fm, "indicesLocaux": sec["indices"], "taux": sec["taux"]["serie"], "usure": sec["usure"], "irl": sec["irl"], "jour": sec["jour"], "valeur": sec["valeur"] or None,
             "france": {t: {**series(national[t]), "resume": resume(national[t], fin)} for t in ("app", "mai")}}
     ecrire(sortie / "meta.json", meta)
     print(f"Terminé : {len(lignes):,} communes, {meta['nbVentes']:,} ventes, jusqu'au {fin}", flush=True)

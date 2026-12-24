@@ -132,6 +132,14 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(m["ventes"][-1][0], "2026-10")
         self.assertEqual(m["igedd"]["duree"][-1][0], 2025)
 
+    def test_revenus_et_valeur(self):
+        r = P.source_revenus()
+        self.assertEqual((r["date"], r["v"]["21231"], r["v"]["49007"], "26190" in r["v"]), ("2023", 25140, 23100, False))   # deux pages, secret ignoré
+        v = P.source_valeur()["v"]
+        self.assertEqual(v["revenu"][-1][0], "2026-T3")
+        self.assertGreater(v["loyer"][-1][1], v["revenu"][-1][1])
+        self.assertEqual((self.com("21231")["rev"], self.com("26190")["rev"], self.com("69383")["rev"]), (25140, None, 26500))
+
     def test_controle_bloque_si_medianes_fausses(self):
         faux = {"etalab": {"1": [500, 2000, 0, None]}, "etat": {}, "bri": [], "indices": {}, "ventes": [], "igedd": {}}
         with self.assertRaises(RuntimeError):
