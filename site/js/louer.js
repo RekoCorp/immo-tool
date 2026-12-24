@@ -7,6 +7,7 @@ import { recherches } from './chasse.js';
 import { SUIVIES } from './local.js';
 import { fin } from './offre.js';
 import { budgetLoyer, rappel } from './profil.js';
+import { TAILLES } from './suivi.js';
 
 export function vueChercherLocation() {
   const P = { ...memoire.lire('projet', {}) }, l = { type: 'app', bail: 'vide', ...memoire.lire('cherche', {}) }, villes = (memoire.lire('suivies', {}).villes ?? SUIVIES).map((x) => D.parCode.get(x)).filter(Boolean);
@@ -31,6 +32,7 @@ export function vueChercherLocation() {
     if (ici !== tour) return;
     const loyer = m2 * surface * plus, b = budgetLoyer(), legal = plafondLegal(enc, { surface, pieces, meuble, type: l.type }), R = D.regles.location.honoraires, max = b ?? loyer * 1.1, m2max = b ? Math.floor(b / (m2 * plus)) : null;
     const hono = ((c.zone === 'A bis' ? R.tresTendue : c.tendue ? R.tendue : R.autre) + R.etatLieux) * surface, hc = loyer * 0.9;
+    const tailles = [...new Set([...TAILLES, surface])].sort((a, b) => a - b);
     corps.replaceChildren(...[
       h('section', { class: `verdict feu ${b == null ? 'neutre' : loyer <= b ? 'vert' : loyer <= b * 1.1 ? 'orange' : 'non'}` }, h('h2', { class: 'titre-verdict' }, b == null ? `Comptez ${eur(loyer)} par mois à ${c.nom}` : loyer <= b ? `Votre budget passe à ${c.nom}` : loyer <= b * 1.1 ? `C'est juste à ${c.nom}` : `Trop cher pour vous à ${c.nom}`),
         h('p', {}, `${nb(surface)} m² s'y louent autour de ${eur(loyer)} par mois, charges comprises.`, b == null ? ' Ajoutez vos revenus pour savoir si cela passe.' : loyer <= b ? ` Il vous reste ${eur(b - loyer)} de marge sur votre maximum de ${eur(b)}.` : ` Votre maximum est de ${eur(b)}, ce qui correspond à ${nb(m2max)} m².`)),
@@ -39,7 +41,7 @@ export function vueChercherLocation() {
       h('section', {}, h('h2', {}, 'Voir les annonces'), h('p', {}, `Recherches déjà réglées : ${eur(Math.ceil(max / 10) * 10)} au plus, à partir de ${nb(surface * 0.85)} m², les plus récentes d'abord. Créez une alerte et répondez dans la journée.`),
         h('div', { class: 'actions' }, recherches(c, { type: l.type, prix: max, surface, louer: true }).map(([nom, url]) => externe(url, `Chercher sur ${nom}`))),
         h('p', {}, h('a', { class: 'suite', href: '#louer/analyser' }, 'Analyser une annonce'))),
-      villes.length > 1 && h('section', {}, h('h2', {}, 'Mes villes, pour le même logement'), table(['Ville', '#Par mois', '#Au m²', 'Plafond légal'], villes.map((v) => ({ v, x: loyerM2(v, l.type, pieces, surface) })).filter((v) => v.x).sort((x, y) => x.x - y.x).map(({ v, x }) => h('tr', { class: v.code === c.code ? 'retenu' : null }, h('td', { class: 'long' }, v.nom), h('td', { class: 'n' }, eur(x * surface * plus)), h('td', { class: 'n' }, `${pct(x * plus).replace(' %', '')} €`), h('td', {}, v.enc ? 'Oui' : 'Non'))))),
+      villes.length > 0 && h('section', {}, h('h2', {}, 'Le loyer par mois dans mes villes'), table(['Ville', ...tailles.map((m) => `#${nb(m)} m²`), 'Plafonné'], villes.map((v) => ({ v, x: loyerM2(v, l.type, pieces, surface) })).filter((v) => v.x).sort((x, y) => x.x - y.x).map(({ v, x }) => h('tr', { class: v.code === c.code ? 'retenu' : null }, h('td', { class: 'long' }, v.nom), tailles.map((m) => h('td', { class: 'n' }, eur(loyerM2(v, l.type, pieces, m) * m * plus))), h('td', {}, v.enc ? 'Oui' : 'Non'))))),
       h('p', { class: 'doux' }, `Loyers d'annonce estimés par l'ANIL${meuble ? ', majorés de 10 % pour un meublé' : ''}. C'est une moyenne de ville : le quartier et l'état comptent. Les annonces restent sur leurs sites, l'outil ne les copie pas.`)].filter(Boolean));
   }
   dessiner(); montrer();

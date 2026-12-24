@@ -160,18 +160,6 @@ export function tendance(points, titre, format) {
   return boite;
 }
 
-/** Louer ou acheter le même logement : deux barres, au mois. */
-export function barresDuel(louer, acheter) {
-  const boite = h('div', { class: 'graphe' }), max = Math.max(louer, acheter);
-  const f = (L) => {
-    const g = 62, d = 78, X = (v) => (L - g - d) * v / max;
-    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} 64`, height: 64, role: 'img', 'aria-label': `Louer : ${eur(louer)} par mois. Acheter : ${eur(acheter)} par mois.` },
-      [['Louer', louer, 'bleu'], ['Acheter', acheter, 'orange']].map(([t, v, c], i) => [s('text', { x: 0, y: 20 + i * 32, class: 'fort' }, t), s('rect', { x: g, y: 4 + i * 32, width: X(v), height: 22, fill: `var(--${c})` }), s('text', { x: g + X(v) + 8, y: 20 + i * 32, class: 'fort' }, eur(v))])));
-  };
-  rendre.set(boite, f); observateur.observe(boite);
-  return boite;
-}
-
 /** Fourchette du prix raisonnable, avec chaque repère et le prix actuel. */
 export function fourchette(j) {
   const boite = h('div', { class: 'graphe' }), v = [...j.reperes.map((r) => r.m2), j.pm2], a = Math.min(...v) * 0.92, b = Math.max(...v) * 1.06;

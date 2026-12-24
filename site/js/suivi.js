@@ -1,15 +1,17 @@
 // Première page : le taux, puis chaque ville suivie. Tout ce qui sert à savoir si c'est le moment, et rien d'autre.
-import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, table } from './ui.js';
+import { h, eur, nb, pct, evo, periode, memoire, champ, choix, suggestions, table, montants } from './ui.js';
 import { D, chercherCommune, marche, serieCommune, seuils, tauxEnDirect } from './donnees.js';
 import { mensualite } from './finance.js';
 import { loyerM2 } from './analyse.js';
 import { AVIS, GARAGE, HORIZON, SUIVIES, USAGES, barometre, declencheur, evolution, occasion, position, tendanceTaux } from './local.js';
 import { duel, justePrix, tauxSeuil } from './valeur.js';
 import { fin } from './offre.js';
-import { bandesTaux, barometreVille, barresDuel, courbe, fourchette, tendance } from './graphiques.js';
+import { bandesTaux, barometreVille, courbe, fourchette, tendance } from './graphiques.js';
 import { historique, leNational, pts, taux2 } from './marche.js';
 
 const CATEGORIES = [['louer', 'Louer un appartement'], ['vivre-app', 'Acheter un appartement'], ['vivre-mai', 'Acheter une maison'], ['garage', 'Acheter un garage']];
+/** Surfaces affichées pour une location, en plus de celle de « Mes infos ». */
+export const TAILLES = [35, 55];
 const MAX = 6, S = {};
 const garder = () => memoire.ecrire('suivies', { ...S });
 const rond = (x) => Math.floor(x / 10) * 10;
@@ -45,20 +47,21 @@ function carteSeuils(x, villes, ctx) {
 export function vueSuivi() {
   Object.assign(S, { villes: [...SUIVIES], horizon: '8', garages: {}, baro: 'louer', ...memoire.lire('suivies', {}) });
   if (!CATEGORIES.some(([k]) => k === S.baro)) S.baro = 'louer';
-  const ctx = { regles: D.regles, meta: D.meta }, zone = h('section', { class: 'barometres' }), suite = h('div', { class: 'resultats' }), credit = h('div', {}, carteTaux()), seuil = h('div'), frais = h('p', { class: 'doux', role: 'status' }), P = memoire.lire('projet', {}), surface = P.surface > 0 ? P.surface : 45;
+  const ctx = { regles: D.regles, meta: D.meta }, zone = h('section', { class: 'barometres' }), suite = h('div', { class: 'resultats' }), credit = h('div', {}, carteTaux()), seuil = h('div'), frais = h('p', { class: 'doux', role: 'status' }), P = memoire.lire('projet', {});
   const retirer = (c) => h('button', { type: 'button', class: 'lien', 'aria-label': `Ne plus suivre ${c.nom}`, onclick: () => { S.villes = S.villes.filter((x) => x !== c.code); garder(); dessiner(); } }, 'Retirer');
   const tete = (c, chiffre) => h('div', { class: 'baro-tete' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)), h('p', { class: 'chiffre' }, chiffre));
   const vide = (c, texte) => h('section', { class: 'bloc baro' }, tete(c, '–'), h('p', { class: 'doux' }, texte), retirer(c));
 
   // --- louer pour y vivre
   function cadranLouer(c) {
-    const pieces = P.pieces > 0 ? P.pieces : surface <= 50 ? 2 : 3, m2 = loyerM2(c, 'app', pieces, surface), d = duel(c, { type: 'app', surface, pieces }, NEUTRE(), ctx), irl = D.meta.irl;
-    if (!m2) return vide(c, "Pas de loyer publié pour cette ville.");
-    const loin = d && d.ecart > 0;
-    return h('section', { class: 'bloc baro' }, tete(c, `${eur(d?.louer ?? m2 * surface)}/mois`),
-      h('p', { class: 'baro-avis' }, h('strong', {}, !d ? 'Loyer habituel' : loin ? 'Louer coûte moins cher' : 'Acheter coûte moins cher par mois'), h('span', { class: 'doux' }, `${nb(surface)} m², charges comprises`)),
-      d && barresDuel(d.louer, d.acheter),
-      loin && h('p', {}, h('strong', {}, `${eur(d.ecart)} de moins par mois qu'acheter le même.`), ` Mis de côté, cela fait ${eur(Math.round(d.ecart * 36 / 100) * 100)} d'apport en trois ans.`),
+    const voulue = P.surface > 0 && !TAILLES.includes(P.surface) ? [P.surface] : [], irl = D.meta.irl;
+    const l = [...TAILLES, ...voulue].sort((a, b) => a - b).map((m) => { const pieces = m <= 50 ? 2 : 3; return { m, m2: loyerM2(c, 'app', pieces, m), d: duel(c, { type: 'app', surface: m, pieces }, NEUTRE(), ctx) }; });
+    if (!l[0].m2) return vide(c, 'Pas de loyer publié pour cette ville.');
+    const ref = l.find((x) => x.m === (voulue[0] ?? TAILLES.at(-1))), ecart = ref.d?.ecart ?? 0, loyer = (x) => x.d?.louer ?? x.m2 * x.m;
+    return h('section', { class: 'bloc baro' }, h('div', { class: 'baro-tete' }, h('h2', {}, h('a', { href: `#villes/${c.code}` }, c.nom)), h('span', { class: 'doux' }, 'charges comprises')),
+      montants(l.map((x) => [`${nb(x.m)} m²`, `${eur(loyer(x))}/mois`, x.d ? `l'acheter : ${eur(x.d.acheter)}/mois` : `${eur(x.m2)}/m²`, x === ref && voulue.length ? 'phare' : null])),
+      ecart > 0 && h('p', {}, h('strong', {}, `Louer ${nb(ref.m)} m² coûte ${eur(ecart)} de moins par mois que l'acheter.`), ` Mis de côté, cela fait ${eur(Math.round(ecart * 36 / 100) * 100)} d'apport en trois ans.`),
+      ecart < 0 && h('p', {}, h('strong', {}, `Acheter ${nb(ref.m)} m² coûte moins cher par mois que le louer.`), ' Regardez « Acheter un appartement ».'),
       h('p', { class: 'doux' }, [c.enc ? 'Loyers plafonnés par la loi, quartier par quartier.' : 'Pas de plafond légal de loyer ici.', c.tendue ? 'Zone tendue : un mois de préavis pour partir.' : 'Préavis de trois mois en location vide.', irl?.length > 4 && `Une hausse de loyer en cours de bail ne peut pas dépasser ${pct(100 * (irl.at(-1)[1] / irl.at(-5)[1] - 1), 2)}.`].filter(Boolean).join(' ')),
       h('div', { class: 'actions' }, h('a', { href: '#louer', onclick: () => memoire.ecrire('projet', { ...memoire.lire('projet', {}), code: c.code, nom: `${c.nom} (${c.dep})` }) }, 'Trouver une location'), retirer(c)));
   }
