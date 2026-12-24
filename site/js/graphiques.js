@@ -159,3 +159,32 @@ export function tendance(points, titre, format) {
   rendre.set(boite, f); observateur.observe(boite);
   return boite;
 }
+
+/** Louer ou acheter le même logement : deux barres, au mois. */
+export function barresDuel(louer, acheter) {
+  const boite = h('div', { class: 'graphe' }), max = Math.max(louer, acheter);
+  const f = (L) => {
+    const g = 62, d = 78, X = (v) => (L - g - d) * v / max;
+    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} 64`, height: 64, role: 'img', 'aria-label': `Louer : ${eur(louer)} par mois. Acheter : ${eur(acheter)} par mois.` },
+      [['Louer', louer, 'bleu'], ['Acheter', acheter, 'orange']].map(([t, v, c], i) => [s('text', { x: 0, y: 20 + i * 32, class: 'fort' }, t), s('rect', { x: g, y: 4 + i * 32, width: X(v), height: 22, fill: `var(--${c})` }), s('text', { x: g + X(v) + 8, y: 20 + i * 32, class: 'fort' }, eur(v))])));
+  };
+  rendre.set(boite, f); observateur.observe(boite);
+  return boite;
+}
+
+/** Fourchette du prix raisonnable, avec chaque repère et le prix actuel. */
+export function fourchette(j) {
+  const boite = h('div', { class: 'graphe' }), v = [...j.reperes.map((r) => r.m2), j.pm2], a = Math.min(...v) * 0.92, b = Math.max(...v) * 1.06;
+  const f = (L) => {
+    const y = 34, X = (p) => L * (p - a) / (b - a), x = X(j.pm2), bord = (p, l) => p < l ? 'start' : p > L - l ? 'end' : 'middle', m = X((j.bas + j.haut) / 2);
+    boite.replaceChildren(s('svg', { class: 'regle', viewBox: `0 0 ${L} 74`, height: 74, role: 'img', 'aria-label': `Prix raisonnable de ${eur(j.bas)} à ${eur(j.haut)} au m², prix actuel ${eur(j.pm2)}` },
+      s('text', { x: m, y: 10, 'text-anchor': bord(m, 60), class: 'fort' }, 'Prix raisonnable'),
+      s('rect', { x: X(j.bas), width: X(j.haut) - X(j.bas), y: y - 18, height: 18, fill: 'var(--r3)' }),
+      j.reperes.map((r) => s('line', { x1: X(r.m2), x2: X(r.m2), y1: y - 9, y2: y, stroke: 'var(--encre)', 'stroke-width': 2 })),
+      s('line', { x1: 0, x2: L, y1: y, y2: y, stroke: 'var(--encre)', 'stroke-width': 2 }),
+      s('line', { x1: x, x2: x, y1: y - 22, y2: y + 6, stroke: 'var(--jaune)', 'stroke-width': 3 }), s('path', { d: `M${x} ${y + 3}l9 15h-18z`, fill: 'var(--jaune)', stroke: 'var(--encre)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+      s('text', { x, y: y + 35, 'text-anchor': bord(x, 50), class: 'fort' }, 'Prix actuel')));
+  };
+  rendre.set(boite, f); observateur.observe(boite);
+  return boite;
+}

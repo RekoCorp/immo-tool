@@ -66,7 +66,7 @@ export function lireAnnonce(texte, location = false) {
 
 /** Liens de recherche déjà réglés. Ils s'ouvrent sur le site d'annonces : l'outil n'en copie rien. */
 export function recherches(c, { type, prix, surface, louer }) {
-  const slug = c.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), max = Math.ceil(prix / 1000) * 1000, min = Math.max(9, Math.round(surface * 0.85)), ville = { 75056: '75000', 69123: '69000', 13055: '13000' }[c.code];
+  const slug = c.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), max = louer ? Math.ceil(prix / 10) * 10 : Math.ceil(prix / 1000) * 1000, min = Math.max(9, Math.round(surface * 0.85)), ville = { 75056: '75000', 69123: '69000', 13055: '13000' }[c.code];
   const l = [];
   const b = new URLSearchParams({ 'prix-max': max, ...(type === 'gar' ? {} : { 'surface-min': min }), tri: 'publication-desc' });
   l.push(["Bien'ici", `https://www.bienici.com/recherche/${louer ? 'location' : 'achat'}/${slug}-${ville ?? c.cp}/${{ app: 'appartement', mai: 'maisonvilla', gar: 'parking' }[type]}?${b}`]);

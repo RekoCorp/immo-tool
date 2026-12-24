@@ -115,3 +115,8 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--fond); 
 .chiffre { font-size: 2rem; font-weight: 700; font-stretch: 112%; line-height: 1.1; letter-spacing: -.01em; } .baro-avis { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; } .baro-avis strong { font-size: 1.125rem; }
 @media (max-width: 40rem) { .baro h2 { font-size: 1.1875rem; } .chiffre { font-size: 1.75rem; } main { gap: 1.25rem; padding-top: 1rem; } }
 .barometres .grille2 { gap: 1rem; }
+
+.quatre .choix { flex-wrap: wrap; } .quatre .choix label { flex: 1 1 50%; } @media (max-width: 47.99rem) { .quatre .choix label:nth-child(3) span { border-left: 0; } .quatre .choix label:nth-child(n+3) span { border-top: 1px solid var(--encre2); } } @media (min-width: 48rem) { .quatre .choix label { flex: 1; } }
+.baro-tete h2 a { color: inherit; } .baro .actions { justify-content: space-between; } .baro h3 { margin-top: .5rem; } .entete { gap: .375rem; } .rappel { border-top: 1px solid var(--filet); padding-top: .75rem; }
+form > section + section { margin-top: 1rem; } .liens a { display: inline-block; padding: .125rem 0; }
+.barometres > .champ { max-width: 32rem; }

@@ -58,7 +58,7 @@ const ETAPES_LOUER = [
     ['l-reactif', 'Répondre aux annonces dans la journée', 'Message court : qui, revenus, garant, date, disponibilités de visite.']]],
   ['Repérer les pièges avant la visite', [
     ['l-arnaque', "Ne jamais payer avant la visite et la signature", "Loyer très bas, propriétaire à l'étranger, virement ou coupon demandé : c'est une arnaque."],
-    ['l-loyer', 'Passer le loyer dans la page Offre', 'Elle le compare au marché et, là où il existe, au plafond légal du quartier.'],
+    ['l-loyer', 'Passer l’annonce dans « Analyser une annonce »', 'Elle le compare au marché et, là où il existe, au plafond légal du quartier.'],
     ['l-dpe', "Écarter les logements classés G, chiffrer les F et E", "Un petit loyer avec de grosses factures coûte plus cher qu'un loyer moyen bien isolé."]]],
   ['Visiter', [
     ['l-humidite', 'Chercher humidité, moisissures, aérations bouchées', 'Ouvrez les placards, touchez les murs froids, sentez.'],
@@ -97,7 +97,7 @@ export function vueParcours(arg) {
   const dates = h('div'), date = h('input', { type: 'date', value: memoire.lire('compromis', ''), onchange: () => { memoire.ecrire('compromis', date.value); calcule(); } });
   const calcule = () => dates.replaceChildren(date.value ? table(['Étape', 'Date', 'À savoir'], echeances(date.value).map(([a, b, c]) => h('tr', {}, h('td', { class: 'long' }, a), h('td', {}, periode(b)), h('td', { class: 'long' }, c)))) : '');
   maj(); calcule();
-  return [onglets('parcours', louer ? 'louer' : ''), h('section', {}, h('h1', {}, louer ? 'Louer sans se faire avoir' : 'De la recherche aux clés'), compte),
+  return [onglets(louer ? 'louer' : 'offre', 'etapes'), h('section', {}, h('h1', {}, louer ? 'Louer sans se faire avoir' : 'De la recherche aux clés'), compte),
     !louer && h('section', { class: 'bloc' }, h('h2', {}, 'Mes échéances'), h('label', { class: 'champ' }, h('span', {}, 'Compromis signé reçu le'), date), dates),
     h('ol', { class: 'etapes' }, LISTE.map(([t, l]) => h('li', { class: 'bloc' }, h('h2', {}, t), h('ul', {}, l.map(([k, nom, aide, lien]) => h('li', {}, h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: !!faits[k], onchange: (e) => { faits[k] = e.target.checked; memoire.ecrire('etapes', faits); maj(); } }), h('span', {}, nom, h('small', {}, aide))), lien && externe(...lien)))))))];
 }

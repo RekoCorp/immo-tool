@@ -8,7 +8,7 @@ import { reglette } from './graphiques.js';
 
 const o = { type: 'app', projet: 'habiter', ...memoire.lire('offre', {}) };
 export const fin = memoire.lire('fin', {});
-/** Reprend le projet de la page Marché, sans effacer une annonce déjà saisie du même type. */
+/** Reprend le projet déjà saisi, sans effacer une annonce déjà saisie du même type. */
 export function preparerOffre(p) {
   if (o.type !== p.type || o.projet !== p.but) for (const k of Object.keys(o)) delete o[k];
   Object.assign(o, { type: p.type, projet: p.but, surface: o.surface ?? p.surface, pieces: o.pieces ?? p.pieces });

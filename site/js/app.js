@@ -1,6 +1,10 @@
 import { h, periode } from './ui.js';
 import { D, demarrer } from './donnees.js';
-import { vueMarche } from './marche.js';
+import { vueProjet } from './marche.js';
+import { vueSuivi } from './suivi.js';
+import { vueChercherLocation } from './louer.js';
+import { vueInvestir } from './investir.js';
+import { vuePlus, vueProfil } from './profil.js';
 import { vueOffre } from './offre.js';
 import { vueGarage, vueLocation } from './autres-offres.js';
 import { vueVilles } from './villes.js';
@@ -9,13 +13,16 @@ import { vueTrouver } from './trouver.js';
 import { bandeau, vueInstaller } from './installer.js';
 import { vueParcours, vueSources } from './parcours.js';
 
-const VUES = { marche: vueMarche, offre: (arg) => (arg === 'louer' ? vueLocation : arg === 'garage' ? vueGarage : arg === 'acheter' ? vueOffre : vueTrouver)(), villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources, installer: vueInstaller };
+const OFFRE = { louer: vueLocation, garage: vueGarage, acheter: vueOffre, projet: vueProjet, etapes: () => vueParcours() }, LOUER = { analyser: vueLocation, etapes: () => vueParcours('louer') };
+const VUES = { marche: vueSuivi, louer: (arg) => (LOUER[arg] ?? vueChercherLocation)(), offre: (arg) => (OFFRE[arg] ?? vueTrouver)(), investir: vueInvestir, plus: vuePlus, profil: vueProfil, villes: vueVilles, pret: vuePret, parcours: vueParcours, donnees: vueSources, installer: vueInstaller };
+/** Onglet allumé dans la barre du bas pour chaque page. */
+const onglet = (cle, arg) => ['marche', 'louer', 'investir'].includes(cle) ? cle : cle === 'offre' ? (arg === 'louer' ? 'louer' : 'offre') : cle === 'parcours' ? (arg === 'louer' ? 'louer' : 'offre') : 'plus';
 const main = document.getElementById('contenu');
 
 function aller(premier) {
   const [nom, arg] = location.hash.slice(1).split('/'), cle = Object.hasOwn(VUES, nom) ? nom : 'marche';
   main.replaceChildren(...[cle === 'marche' && bandeau(), ...VUES[cle](arg)].filter(Boolean));
-  document.querySelectorAll('nav a').forEach((a) => a.getAttribute('href') === `#${cle}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach((a) => a.getAttribute('href') === `#${onglet(cle, arg)}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (premier !== true) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
 

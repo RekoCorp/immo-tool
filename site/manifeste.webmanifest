@@ -43,7 +43,7 @@
       ]
     },
     {
-      "name": "Analyser un logement",
+      "name": "Analyser un achat",
       "url": "./#offre/acheter",
       "icons": [
         {
@@ -54,7 +54,7 @@
     },
     {
       "name": "Analyser une location",
-      "url": "./#offre/louer",
+      "url": "./#louer/analyser",
       "icons": [
         {
           "src": "icone-192.png",

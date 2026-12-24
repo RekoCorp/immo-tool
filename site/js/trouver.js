@@ -49,7 +49,7 @@ export function vueTrouver() {
         dec.seul === dec.actuel ? ['Déclencheur', 'Atteint', 'au prix courant, l’achat est gagnant'] : dec.seul != null && dec.actuel - dec.seul <= 2.5 ? ['Déclencheur', `Crédit à ${pct(dec.seul, 2)}`, `sans baisse de prix. Aujourd'hui ${pct(dec.actuel, 2)}`] : dec.avec ? ['Déclencheur', `Crédit à ${pct(dec.avec[1], 2)}`, `avec des prix ${dec.avec[0]} % plus bas`] : ['Déclencheur', 'Le prix', 'le crédit seul ne suffira pas']]),
       h('section', {}, h('h2', {}, 'Voir les annonces à ce prix'), h('p', {}, `Recherches déjà réglées : ${eur(Math.ceil(prixMax / 1000) * 1000)} au plus, à partir de ${nb(P.surface * 0.85)} m², les plus récentes d'abord. Créez une alerte sur chaque site : vous serez prévenu le premier.`),
         h('div', { class: 'actions' }, recherches(c, { type: P.type, prix: prixMax, surface: P.surface }).map(([nom, url]) => externe(url, `Chercher sur ${nom}`))),
-        h('p', { class: 'doux' }, 'L’annonce s’ouvre sur leur site. Copiez son texte, puis collez-le dans « Acheter un logement » pour l’analyser.'), h('p', {}, h('a', { class: 'suite', href: '#offre/acheter', onclick: () => preparerOffre(P) }, 'Analyser une annonce'))),
+        h('p', { class: 'doux' }, 'L’annonce s’ouvre sur leur site. Copiez son texte, puis collez-le dans « Analyser une annonce » pour l’analyser.'), h('p', {}, h('a', { class: 'suite', href: '#offre/acheter', onclick: () => preparerOffre(P) }, 'Analyser une annonce'))),
       secteurs.length > 0 && h('section', {}, h('h2', {}, 'Où ces prix se trouvent'), table(['Autour de', '#Ventes à ce prix', '#Prix médian'], secteurs.map((x) => h('tr', {}, h('td', { class: 'long' }, x.nom || 'Secteur sans nom'), h('td', { class: 'n' }, `${pct(x.part, 0)} sur ${nb(x.n)}`), h('td', { class: 'n' }, `${eur(x.mediane)}/m²`)))),
         h('p', { class: 'doux' }, 'Zones d’environ 500 mètres, ventes des deux dernières années. Un secteur moins cher n’est pas une affaire en soi : le loyer et la revente y sont aussi plus bas. La vraie affaire est un bien sous le prix de son propre secteur, et c’est ce que vérifie l’analyse d’une annonce.')),
       f?.tailles.length > 1 && h('section', {}, h('h2', {}, 'Quelle taille viser'), table(['Surface', '#Ventes à ce prix au m²', '#Prix médian'], f.tailles.map((x) => h('tr', { class: P.surface >= x.de && (x.a == null || P.surface < x.a) ? 'retenu' : null }, h('td', {}, x.a == null ? `${x.de} m² et plus` : x.de === 0 ? `Moins de ${x.a} m²` : `${x.de} à ${x.a} m²`), h('td', { class: 'n' }, pct(x.part, 0)), h('td', { class: 'n' }, `${eur(x.mediane)}/m²`))))),
@@ -68,7 +68,7 @@ export function collerAnnonce(o, location, fini) {
   const lire = async () => {
     const r = lireAnnonce(zone.value, location), trouves = Object.keys(NOMS).filter((k) => r[k] != null);
     if (!trouves.length) { etat.textContent = "Rien de reconnu. Vérifiez que le texte contient le prix et la surface."; return; }
-    if (r.type === 'gar') { etat.textContent = 'C’est un garage ou un parking : utilisez « Acheter un garage ».'; return; }
+    if (r.type === 'gar') { etat.textContent = 'C’est un garage ou un parking : utilisez l’onglet « Garage ».'; return; }
     etat.textContent = 'Lecture…';
     // Une nouvelle annonce remplace l'ancienne : rien ne doit traîner du bien précédent.
     for (const k of ['adresse', 'code', 'lat', 'lon', 'prix', 'surface', 'pieces', 'terrain', 'travaux', 'copro', 'taxeFonciere', 'loyer', 'charges', 'depot', 'honoraires', 'annee', 'dpe']) delete o[k];

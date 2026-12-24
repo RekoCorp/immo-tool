@@ -30,7 +30,8 @@ Il faut Node 22 et Python 3.13, comme dans le workflow.
 | `site/js/classement.js` | classement des villes |
 | `site/js/trouver.js` | sous-page Trouver et boîte « Coller une annonce » |
 | `site/js/autres-offres.js` | sous-pages Garage et Louer pour moi |
-| `site/js/marche.js`, `offre.js`, `villes.js`, `pret.js`, `parcours.js` | une page chacun |
+| `site/js/valeur.js` | prix raisonnable, rentabilité locative, louer ou acheter |
+| `site/js/suivi.js`, `louer.js`, `investir.js`, `profil.js`, `marche.js` (projet et national), `offre.js`, `villes.js`, `pret.js`, `parcours.js` | une page chacun |
 | `site/js/installer.js`, `site/sw.js`, `site/manifeste.webmanifest` | application installable, copie hors connexion |
 | `site/js/donnees.js`, `ui.js`, `graphiques.js`, `app.js` | accès aux données, composants, graphiques, navigation |
 | `secours/` | dernière copie valable de chaque source, écrite par le workflow |

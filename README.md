@@ -5,26 +5,26 @@ Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jus
 **Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
 Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
-Les données publiques sont vérifiées chaque nuit. Vos saisies restent dans votre navigateur.
+Les données publiques sont vérifiées trois fois par jour. Vos saisies restent dans votre navigateur.
 
 ## Ce que fait l'outil
 
 | Page | Questions auxquelles elle répond |
 |---|---|
-| Marché | Le baromètre : taux moyen des crédits, prix estimé et avis pour Dijon et Lyon. Est-ce le bon moment dans mes villes ? À quel prix acheter devient-il gagnant ? Mon projet passe-t-il ? |
-| Offre | Trouver : où et à quelle fréquence se vend-on à mon prix ? Puis acheter un logement, acheter un garage, louer pour moi : est-ce le bon prix, et quels pièges ? |
-| Villes | Où acheter ? Comment évoluent les prix et les loyers ? |
-| Prêt | Mon taux est-il bon ? Quelle banque est la moins chère ? Que demander aux autres ? |
-| Parcours | Acheter ou louer : que vérifier, dans quel ordre, avec quelles échéances ? |
+| Suivi | Le taux moyen des crédits, puis chaque ville suivie : louer ou acheter, prix raisonnable, prix à viser |
+| Louer | Trouver une location pour y vivre : bon loyer, plafond légal, annonces, pièges, étapes |
+| Acheter | Trouver au bon prix, analyser une annonce, un garage, son projet, étapes |
+| Investir | Acheter pour louer : rentable ou non, prix maximal, loyer, taux ou apport nécessaires |
+| Plus | Mes infos saisies une seule fois, comparaison des villes et des prêts, sources |
 
 ## Commencer
 
-1. Sur la page Marché, choisissez vos villes. Dijon et Lyon sont suivies par défaut. Notez leurs prix à viser.
+1. Remplissez « Mes infos » une seule fois. Sur la page Suivi, ajoutez ou retirez des villes. Dijon et Lyon sont suivies par défaut.
 2. Remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
 3. Dans Offre, « Trouver » ouvre les recherches déjà réglées sur votre prix. Copiez le texte d'une annonce et collez-le : l'analyse se remplit seule.
-4. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans la page Offre. Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
+4. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans « Analyser une annonce ». Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
 5. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
-6. Dès le premier devis, comparez les banques dans la page Prêt.
+6. Dès le premier devis, comparez les banques dans « Comparer des prêts ».
 
 ## L'installer sur son téléphone
 
@@ -33,7 +33,7 @@ s'ouvre en plein écran, sur iPhone comme sur Android.
 
 ## Être prévenu
 
-L'avis d'achat de Dijon et de Lyon et le score national sont recalculés chaque nuit. Si l'un change de niveau, le ticket
+L'avis d'achat de Dijon et de Lyon et le score national sont recalculés trois fois par jour. Si l'un change de niveau, le ticket
 « Veille immobilière » reçoit un message, et GitHub envoie un e-mail à ceux qui le suivent.
 
 ## Documentation

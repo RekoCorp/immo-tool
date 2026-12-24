@@ -11,6 +11,8 @@
 | Taux des crédits et production | BCE, copie DBnomics en secours | mensuel |
 | Taux de l'État à 10 ans | OCDE | mensuel |
 | Revenus, ménages, durée des prêts, nombre de ventes | IGEDD | mensuel ou annuel |
+| Niveau de vie médian par commune | INSEE, Filosofi, API Melodi | annuel |
+| Prix comparés aux loyers et aux revenus | OCDE | trimestriel |
 | Taux d'usure | Banque de France | trimestriel, saisi à la main |
 | Taux à 10 ans des États de la zone euro | BCE, copie DBnomics | chaque jour ouvré |
 | Loyers | Carte des loyers, ANIL | annuel |
@@ -58,7 +60,27 @@ renégociations et hors assurance), puis un cadran par ville suivie.
 | Indice des prix | chaque trimestre |
 | Ventes réelles | deux fois par an |
 
-L'outil relit tout chaque nuit. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+L'outil relit tout trois fois par jour. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+
+### Combien ça devrait coûter
+
+La fourchette ne part ni des annonces ni de l'avis des agences. Quatre repères, en euros par m² :
+
+| Repère | Calcul |
+|---|---|
+| Face au loyer | le prix à viser pour y vivre : au-dessus, louer coûte moins cher |
+| Face aux revenus de la ville | ce que paie un foyer au revenu médian local (INSEE), avec un tiers de ses revenus sur 20 ans. Un couple pour un appartement, un couple et deux enfants pour une maison |
+| Retour à la normale face aux revenus | prix actuel ramené à la moyenne de long terme de l'OCDE, France entière |
+| Retour à la normale face aux loyers | même calcul, comparé aux loyers |
+
+La fourchette garde les deux repères du milieu. Limite : l'OCDE mesure le pays, pas la ville. Une ville qui s'écarte
+durablement du reste de la France peut rester chère longtemps.
+
+### Acheter pour louer
+
+Le projet « se paie seul » si le loyer couvre crédit, charges et impôts dès la première année et en moyenne, dans le
+meilleur régime fiscal. Sinon l'outil cherche le prix, le loyer, le taux ou l'apport qui y suffirait. L'avis orange
+signale un gain annuel d'au moins 4 % sur l'apport, revente comprise, malgré un complément à verser chaque mois.
 
 ### Le déclencheur
 

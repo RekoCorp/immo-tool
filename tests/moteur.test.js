@@ -309,6 +309,36 @@ test('baromètre : un an plus tôt, taux plus bas et prix égal rendaient l’ac
   assert.equal(L.barometre({ ...dijon, e1a: null }, L.USAGES[0], {}, ctx2).avant, null); assert.equal(L.barometre({ ...dijon, pa: null }, L.USAGES[0], {}, ctx2), null);
 });
 
+// --- vrai prix et rentabilité locative
+const V = await import('../site/js/valeur.js');
+const meta3 = { ...meta2, valeur: { loyer: [['2026-T3', 125]], revenu: [['2026-T3', 104]] } }, ctx3 = { regles: regles2, meta: meta3 };
+test('prix raisonnable : la fourchette garde les deux repères du milieu', () => {
+  const j = V.justePrix({ ...dijon, rev: 25140 }, L.USAGES[0], ctx3), m = j.reperes.map((x) => x.m2);
+  assert.equal(m.length, 4); assert.deepEqual(m, [...m].sort((a, b) => a - b)); assert.deepEqual([j.bas, j.haut], [m[1], m[2]]);
+  proche(j.reperes.find((x) => x.cle === 'ocde-loyer').m2, dijon.pa / 1.25, 0.01);
+  const riche = V.justePrix({ ...dijon, rev: 40000 }, L.USAGES[0], ctx3), r = (x) => x.reperes.find((y) => y.cle === 'revenu').m2;
+  assert.ok(r(riche) > r(j) * 1.4);
+  assert.equal(j.ecart > 0, dijon.pa > j.haut);
+  assert.equal(V.justePrix({ ...dijon, pa: null }, L.USAGES[0], ctx3), null);
+  assert.equal(V.justePrix({ ...dijon }, L.USAGES[0], { regles: regles2, meta: meta2 }), null);   // un seul repère ne fait pas une fourchette
+});
+test('acheter pour louer : chaque levier affiché rend vraiment le projet rentable', () => {
+  const o = { type: 'app', surface: 45, pieces: 2 }, r = V.rentabilite(o, {}, dijon, ctx3);
+  assert.equal(r.passe, false); assert.ok(r.reste < 0);
+  assert.ok(V.rentabilite({ ...o, prix: r.prixMax - 300 }, {}, dijon, ctx3).passe);
+  assert.ok(!V.rentabilite({ ...o, prix: r.prixMax + 2000 }, {}, dijon, ctx3).passe);
+  assert.ok(V.rentabilite({ ...o, loyer: Math.ceil(r.loyerMin) + 1 }, {}, dijon, ctx3).passe);
+  assert.ok(V.rentabilite(o, { apport: Math.ceil(r.apportMin) + 100 }, dijon, ctx3).passe);
+  if (r.tauxMax != null) assert.ok(V.rentabilite(o, { taux: r.tauxMax - 0.02 }, dijon, ctx3).passe);
+  const b = V.rentabilite({ ...o, prix: 60000 }, {}, dijon, ctx3);
+  assert.equal(b.feu, 'vert'); assert.ok(b.tauxMax > b.H.taux);
+  assert.equal(V.rentabilite({ type: 'app' }, {}, dijon, ctx3), null);
+});
+test('louer ou acheter au mois', () => {
+  const d = V.duel(dijon, { type: 'app', surface: 45, pieces: 2 }, {}, ctx3);
+  proche(d.louer, 45 * dijon.lp, 5); proche(d.ecart, d.acheter - d.louer, 1e-9); assert.ok(d.interets > 0);
+});
+
 // --- chasse aux bonnes affaires
 const C = await import('../site/js/chasse.js');
 test('part des ventes sous un prix', () => {

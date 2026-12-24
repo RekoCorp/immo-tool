@@ -12,7 +12,7 @@ const adresse = (o, change, exemple) => suggestions('Adresse', o.adresse, cherch
 const alertes = (l) => h('ul', { class: 'alertes' }, l.map((x) => h('li', { class: x.niveau }, h('b', {}, { bloquant: 'Bloquant', attention: 'À vérifier', bon: 'Favorable' }[x.niveau]), h('div', {}, h('strong', {}, x.titre), h('span', {}, x.texte), x.lien && [' ', externe(...x.lien)]))));
 
 /** Écran commun : un formulaire, un résultat, des offres gardées. */
-function ecran({ actif, titre, intro, cle, o, forme, manque, calculer, comparer }) {
+function ecran({ page = 'offre', actif, titre, intro, cle, o, forme, manque, calculer, comparer }) {
   const f = h('form', { novalidate: true }), res = h('div', { 'aria-live': 'polite' }), erreur = h('p', { class: 'erreur', role: 'alert' }), zone = h('section');
   let lance = false, t, tour = 0;
   const sauver = () => { memoire.ecrire(cle, o); memoire.ecrire('fin', fin); };
@@ -35,7 +35,7 @@ function ecran({ actif, titre, intro, cle, o, forme, manque, calculer, comparer 
   dessiner(); voir();
   res.append(h('div', { class: 'resultats' }, h('p', { class: 'intro' }, intro), zone));
   if (!manque().some(Boolean)) aller(false);
-  return [onglets('offre', actif), h('section', {}, h('h1', {}, titre)), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, f), res)];
+  return [onglets(page, actif), h('section', {}, h('h1', {}, titre)), h('div', { class: 'duo' }, h('div', { class: 'bloc colle' }, f), res)];
 }
 const bouton = (x, reprendre) => h('button', { class: 'lien', type: 'button', onclick: () => reprendre(x.o) }, x.o.adresse);
 const retrait = (x, retirer) => h('td', {}, h('button', { class: 'lien', type: 'button', 'aria-label': `Retirer ${x.o.adresse}`, onclick: () => retirer(x) }, 'Retirer'));
@@ -44,7 +44,7 @@ const retrait = (x, retirer) => h('td', {}, h('button', { class: 'lien', type: '
 export function vueLocation() {
   const l = { type: 'app', bail: 'vide', ...memoire.lire('location', {}) }, message = h('p', { class: 'doux', role: 'status' });
   return ecran({
-    actif: 'louer', cle: 'location', o: l, titre: 'Ce loyer est-il juste ?',
+    page: 'louer', actif: 'analyser', cle: 'location', o: l, titre: 'Ce loyer est-il juste ?',
     intro: "Saisissez une annonce de location. L'outil la compare au loyer habituel de la ville, au plafond légal du quartier s'il existe, et repère les frais abusifs.",
     forme: (change, redessiner) => [collerAnnonce(l, true, (m) => { message.textContent = m; redessiner(); }), message, adresse(l, change, '12 rue Monge, Dijon'),
       choix(l, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], change), choix(l, 'bail', 'Bail', [['vide', 'Vide'], ['meuble', 'Meublé']], redessiner),
@@ -69,7 +69,7 @@ export function vueLocation() {
           ['Dépôt de garantie', `${eur(r.depotMax)} au plus, soit ${l.bail === 'meuble' ? 'deux mois' : 'un mois'} hors charges.`], ["Honoraires d'agence", `${eur(r.honorairesMax)} au plus, état des lieux compris. Zéro sans agence.`],
           r.revision != null && ['Hausse annuelle', `${pct(r.revision, 2)} au plus aujourd'hui, si le bail la prévoit. Aucune si le DPE est F ou G.`]].filter(Boolean).map(([a, b]) => h('li', {}, h('strong', {}, a), h('span', {}, b))))),
         r.achat > 0 && h('section', {}, h('h2', {}, 'Et acheter le même ?'), h('p', {}, `À ce loyer, acheter ne devient gagnant en 8 ans que si ce logement coûte moins de ${eur(Math.floor(r.achat / 1000) * 1000)}, avec 10 % d'apport. ${c?.pa && l.type === 'app' ? `Le prix courant à ${c.nom} serait de ${eur(Math.round(c.pa * l.surface / 1000) * 1000)}.` : ''}`)),
-        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => garder({ cc: r.cc, m2: r.cc / l.surface, ecart: r.ecart ?? null, entree: r.entree, bloquants: r.bloquants }) }, 'Garder pour comparer'), h('a', { href: '#parcours/louer' }, 'Louer sans se faire avoir')),
+        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => garder({ cc: r.cc, m2: r.cc / l.surface, ecart: r.ecart ?? null, entree: r.entree, bloquants: r.bloquants }) }, 'Garder pour comparer'), h('a', { href: '#louer/etapes' }, 'Louer sans se faire avoir')),
         h('p', { class: 'doux' }, `Loyer habituel : loyer d'annonce estimé par l'ANIL pour ${c?.nom ?? 'la ville'}, charges comprises${l.bail === 'meuble' ? ', majoré de 10 % pour un meublé' : ''}. C'est une moyenne de ville : le quartier et l'état comptent.`, r.plafond && ' Seul l’arrêté préfectoral fait foi pour le plafond.')];
     },
     comparer: (liste2, reprendre, retirer) => [h('h2', {}, 'Mes locations'), table(['Bien', '#Par mois', '#Au m²', '#Écart marché', "#À l'entrée", 'Points bloquants', ''], [...liste2].sort((a, b) => a.bloquants - b.bloquants || (a.ecart ?? 0) - (b.ecart ?? 0)).map((x, i) => h('tr', { class: i === 0 && liste2.length > 1 && !x.bloquants ? 'retenu' : null }, h('td', { class: 'long' }, bouton(x, reprendre), h('br'), `${nb(x.o.surface)} m²`), h('td', { class: 'n' }, eur(x.cc)), h('td', { class: 'n' }, eur(x.m2)), h('td', { class: 'n' }, evo(x.ecart)), h('td', { class: 'n' }, eur(x.entree)), h('td', {}, x.bloquants || 'Aucun'), retrait(x, retirer)))), h('p', { class: 'doux' }, 'Classées par points bloquants, puis par écart avec le loyer du marché.')],
