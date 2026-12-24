@@ -1,3 +1,8 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="20"><title>Immo : mise à jour en cours</title></head>
-<body style="font:1.125rem/1.5 system-ui,sans-serif;max-width:34rem;margin:20vh auto;padding:0 1rem;color:#14304a"><h1>Mise à jour en cours</h1><p>Le site revient dans une à deux minutes. Cette page se recharge toute seule.</p></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Immo : mise à jour en cours</title></head>
+<body id="attente" style="font:1.125rem/1.5 system-ui,sans-serif;max-width:34rem;margin:20vh auto;padding:0 1rem;color:#14304a"><h1>Mise à jour en cours</h1><p>Le site revient dans une à deux minutes. Cette page se recharge toute seule.</p>
+<script>
+// « reload » ignore la copie gardée par le navigateur et la remplace : dès que le site est revenu, il s'affiche.
+const voir = () => fetch(location.pathname, { cache: 'reload' }).then((r) => r.text()).then((t) => { if (t.includes('js/app.js')) location.reload(); }).catch(() => {});
+voir(); setInterval(voir, 10000);
+</script></body></html>
