@@ -51,7 +51,7 @@ La date exacte de chaque chiffre et sa dernière relecture sont dans l'outil : [
 
 ## L'installer sur son téléphone
 
-Ouvrez le site, puis « Installer l'application » en bas de page. L'outil prend sa place sur l'écran d'accueil et
+Ouvrez le site, puis touchez « Installer » dans le bandeau tout en haut. L'outil prend sa place sur l'écran d'accueil et
 s'ouvre en plein écran, sur iPhone comme sur Android.
 
 ## Être prévenu

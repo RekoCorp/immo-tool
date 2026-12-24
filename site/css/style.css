@@ -105,7 +105,10 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .ville > h2 a { color: inherit; } .grand { font-size: 1.75rem; }
 .onglets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--filet); margin-bottom: 1.5rem; } .onglets a { padding: .75rem 0; color: var(--encre2); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; } .onglets a[aria-current] { color: var(--encre); border-color: var(--jaune); }
 
-.installer { display: grid; gap: .75rem; border: 1px solid var(--filet); background: var(--surface); padding: 1rem; } .installer .actions { align-items: center; }
+.installer { background: #14304a; color: #fff; padding: max(.625rem, env(safe-area-inset-top)) max(1rem, calc(50vw - 34rem)) .625rem; } .installer p { margin: 0; }
+.installer-ligne { display: flex; align-items: center; gap: .75rem; } .installer-ligne img { border-radius: 8px; flex: none; } .installer-ligne p { flex: 1; min-width: 0; line-height: 1.25; } .installer-ligne span { display: block; font-size: .8125rem; color: #d3e0ea; }
+.installer .suite { border: 0; font: inherit; font-weight: 650; min-height: 2.75rem; cursor: pointer; } .installer .fermer { flex: none; width: 2.75rem; height: 2.75rem; margin-right: -.75rem; border: 0; background: none; color: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.installer-aide { padding: .75rem 0 .25rem; display: grid; gap: .5rem; justify-items: start; } .installer-aide[hidden] { display: none; } .installer-aide :is(.lien, .doux, li) { color: #fff; }
 .feu.non { border-color: var(--mauvais); }
 
 textarea { width: 100%; font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--encre2); border-radius: 3px; padding: .625rem; resize: vertical; } .coller button { margin-top: .5rem; } .bloc-petit { display: block; color: var(--encre2); font-size: .8125rem; }

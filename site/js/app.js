@@ -10,7 +10,7 @@ import { vueGarage, vueLocation } from './autres-offres.js';
 import { vueVilles } from './villes.js';
 import { vuePret } from './pret.js';
 import { vueTrouver } from './trouver.js';
-import { bandeau, vueInstaller } from './installer.js';
+import { poserBandeau, vueInstaller } from './installer.js';
 import { vueParcours, vueSources } from './parcours.js';
 
 const OFFRE = { louer: vueLocation, garage: vueGarage, acheter: vueOffre, projet: vueProjet, etapes: () => vueParcours() }, LOUER = { analyser: vueLocation, etapes: () => vueParcours('louer') };
@@ -21,11 +21,12 @@ const main = document.getElementById('contenu');
 
 function aller(premier) {
   const [nom, arg] = location.hash.slice(1).split('/'), cle = Object.hasOwn(VUES, nom) ? nom : 'marche';
-  main.replaceChildren(...[cle === 'marche' && bandeau(), ...VUES[cle](arg)].filter(Boolean));
+  main.replaceChildren(...VUES[cle](arg).filter(Boolean));
   document.querySelectorAll('nav a').forEach((a) => a.getAttribute('href') === `#${onglet(cle, arg)}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (premier !== true) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
 
+poserBandeau();
 try {
   await demarrer();
   const ko = D.meta.sources.filter((x) => !['ok', 'recent'].includes(x.etat)).length;
