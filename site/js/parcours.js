@@ -58,7 +58,7 @@ const ETAPES_LOUER = [
     ['l-reactif', 'Répondre aux annonces dans la journée', 'Message court : qui, revenus, garant, date, disponibilités de visite.']]],
   ['Repérer les pièges avant la visite', [
     ['l-arnaque', "Ne jamais payer avant la visite et la signature", "Loyer très bas, propriétaire à l'étranger, virement ou coupon demandé : c'est une arnaque."],
-    ['l-loyer', 'Passer l’annonce dans « Analyser une annonce »', 'Elle le compare au marché et, là où il existe, au plafond légal du quartier.'],
+    ['l-loyer', 'Passer l’annonce dans « Analyser »', 'Elle le compare au marché et, là où il existe, au plafond légal du quartier.'],
     ['l-dpe', "Écarter les logements classés G, chiffrer les F et E", "Un petit loyer avec de grosses factures coûte plus cher qu'un loyer moyen bien isolé."]]],
   ['Visiter', [
     ['l-humidite', 'Chercher humidité, moisissures, aérations bouchées', 'Ouvrez les placards, touchez les murs froids, sentez.'],
@@ -84,7 +84,7 @@ const ETAPES_LOUER = [
 
 const plus = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x; };
 const iso = (x) => x.toISOString().slice(0, 10);
-export function echeances(reception) {
+function echeances(reception) {
   let r = plus(reception, 10);
   while ([0, 6].includes(r.getUTCDay())) r = plus(iso(r), 1);
   return [['Fin du droit de rétractation', iso(r), '10 jours après réception du compromis signé, reporté si ce jour tombe un week-end ou un jour férié (fériés non calculés)'], ['Demandes de prêt déposées', iso(plus(reception, 15)), 'recommandé, pour garder de la marge'], ["Durée minimale légale de la condition de prêt", iso(plus(reception, 30)), '1 mois. Vérifiez la date écrite dans votre compromis'], ['Accord de prêt', iso(plus(reception, 60)), 'si vous avez négocié 60 jours'], ["Signature de l'acte", iso(plus(reception, 90)), 'délai courant, environ 3 mois']];

@@ -11,9 +11,15 @@ Pour recevoir les alertes, gardez les Issues activées et suivez le ticket « Ve
 
 ## Ce qui est automatique
 
-Chaque nuit, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients
-témoins, publie, vérifie le site en ligne et envoie une alerte si le score
-ou l'avis d'une ville suivie a changé de niveau. Les ventes ne sont retéléchargées que si l'État en publie de nouvelles.
+Jusqu'à six fois par jour, le workflow teste les calculs, collecte, contrôle la vraisemblance, rejoue cinq clients témoins
+et un audit de six profils sur les vraies données, publie et vérifie le site en ligne. Une incohérence bloque la publication.
+Les ventes ne sont retéléchargées que si l'État en publie de nouvelles. Aucun service payant, aucune clé, aucune IA.
+
+GitHub lance parfois ces passages avec plusieurs heures de retard. Le site relit donc aussi les deux taux à chaque ouverture.
+
+Deux tickets préviennent par e-mail : « Veille immobilière » quand le score ou l'avis d'une ville suivie change de niveau,
+« Mise à jour automatique en panne » quand un passage échoue. Le second se ferme seul dès que tout repart.
+Au-delà de 48 heures sans mise à jour, le site l'affiche.
 
 ## Ce qui se relit à la main
 
@@ -33,7 +39,7 @@ Le site prévient quand les règles ont plus de 200 jours. Un taux d'usure péri
 |---|---|---|
 | DVF ne répond pas | rien n'est publié, l'ancienne version reste en ligne | relancer le workflow plus tard |
 | Une autre source échoue | sa copie dans `secours/` est utilisée, le site le signale après dix jours | rien, sauf si cela dure |
-| Un client témoin échoue | la publication s'arrête | lire l'annotation dans l'exécution, corriger |
+| Un client témoin ou l'audit échoue | la publication s'arrête | lire l'annotation dans l'exécution, corriger |
 | Le site affiche « Mise à jour en cours » sans fin | Pages est réglé sur « Deploy from a branch » | choisir « GitHub Actions » dans Settings → Pages |
 
 GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité. L'archivage des

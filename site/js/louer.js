@@ -25,7 +25,7 @@ export function vueChercherLocation() {
   };
   async function montrer() {
     const ici = ++tour, c = D.parCode.get(P.code), surface = P.surface > 0 ? P.surface : 45, pieces = P.pieces > 0 ? P.pieces : surface <= 50 ? 2 : 3, meuble = l.bail === 'meuble', plus = meuble ? 1.1 : 1;
-    const m2 = c && loyerM2(c, l.type, pieces);
+    const m2 = c && loyerM2(c, l.type, pieces, surface);
     if (!m2) { corps.replaceChildren(h('p', {}, c ? `Pas de loyer publié pour ${c.nom}. Relevez-le sur cinq annonces.` : 'Choisissez une ville.')); return; }
     const enc = await encadrement(c).catch(() => null);
     if (ici !== tour) return;
@@ -39,7 +39,7 @@ export function vueChercherLocation() {
       h('section', {}, h('h2', {}, 'Voir les annonces'), h('p', {}, `Recherches déjà réglées : ${eur(Math.ceil(max / 10) * 10)} au plus, à partir de ${nb(surface * 0.85)} m², les plus récentes d'abord. Créez une alerte et répondez dans la journée.`),
         h('div', { class: 'actions' }, recherches(c, { type: l.type, prix: max, surface, louer: true }).map(([nom, url]) => externe(url, `Chercher sur ${nom}`))),
         h('p', {}, h('a', { class: 'suite', href: '#louer/analyser' }, 'Analyser une annonce'))),
-      villes.length > 1 && h('section', {}, h('h2', {}, 'Mes villes, pour le même logement'), table(['Ville', '#Par mois', '#Au m²', 'Plafond légal'], villes.map((v) => ({ v, x: loyerM2(v, l.type, pieces) })).filter((v) => v.x).sort((x, y) => x.x - y.x).map(({ v, x }) => h('tr', { class: v.code === c.code ? 'retenu' : null }, h('td', { class: 'long' }, v.nom), h('td', { class: 'n' }, eur(x * surface * plus)), h('td', { class: 'n' }, `${pct(x * plus).replace(' %', '')} €`), h('td', {}, v.enc ? 'Oui' : 'Non'))))),
+      villes.length > 1 && h('section', {}, h('h2', {}, 'Mes villes, pour le même logement'), table(['Ville', '#Par mois', '#Au m²', 'Plafond légal'], villes.map((v) => ({ v, x: loyerM2(v, l.type, pieces, surface) })).filter((v) => v.x).sort((x, y) => x.x - y.x).map(({ v, x }) => h('tr', { class: v.code === c.code ? 'retenu' : null }, h('td', { class: 'long' }, v.nom), h('td', { class: 'n' }, eur(x * surface * plus)), h('td', { class: 'n' }, `${pct(x * plus).replace(' %', '')} €`), h('td', {}, v.enc ? 'Oui' : 'Non'))))),
       h('p', { class: 'doux' }, `Loyers d'annonce estimés par l'ANIL${meuble ? ', majorés de 10 % pour un meublé' : ''}. C'est une moyenne de ville : le quartier et l'état comptent. Les annonces restent sur leurs sites, l'outil ne les copie pas.`)].filter(Boolean));
   }
   dessiner(); montrer();

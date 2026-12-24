@@ -2,7 +2,21 @@
 import { pret, fraisAcquisition, meilleurRegime, acheterOuLouer, prixMax } from './finance.js';
 
 export const departement = (code) => code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
-export const loyerM2 = (c, type, pieces) => !c ? null : type === 'mai' ? c.lm : pieces > 0 && pieces <= 2 ? c.lp ?? c.la : pieces >= 3 ? c.lg ?? c.la : c.la;
+/** Surfaces types de la carte des loyers de l'ANIL : une ou deux pièces, trois pièces et plus. */
+const PETIT = 37, GRAND = 72;
+/**
+ * Loyer d'annonce au m², charges comprises. Plus un appartement est petit, plus le m² est cher :
+ * les deux loyers publiés donnent la pente de la ville. Contrôle : la courbe retrouve le troisième loyer publié à 1 % près en médiane.
+ */
+export function loyerM2(c, type, pieces, surface) {
+  if (!c) return null;
+  if (type === 'mai') return c.lm;
+  if (surface > 0 && c.lp > 0 && c.lg > 0) {
+    const pente = Math.min(0, Math.max(-0.6, Math.log(c.lg / c.lp) / Math.log(GRAND / PETIT)));
+    return c.lp * (Math.min(110, Math.max(18, surface)) / PETIT) ** pente;
+  }
+  return (pieces > 0 && pieces <= 2 ? c.lp : pieces >= 3 ? c.lg : null) ?? c.la;
+}
 
 /** Indice INSEE le plus local disponible pour ramener une vente passée au prix d'aujourd'hui. */
 export function indiceLocal(meta, dep, type) {
@@ -39,7 +53,7 @@ export function usurePerimee(meta) {
 
 /** Complète les champs laissés vides par des hypothèses affichées comme telles. */
 export function hypotheses(o, fin, commune, meta) {
-  const loc = o.projet === 'louer', lm2 = loyerM2(commune, o.type, o.pieces), s = o.surface ?? 0;
+  const loc = o.projet === 'louer', s = o.surface ?? 0, lm2 = loyerM2(commune, o.type, o.pieces, s);
   const loyer = o.loyer ?? (lm2 ? Math.round(lm2 * 0.9 * s) : null);   // la source inclut les charges : on retire 10 %
   return {
     travaux: o.travaux ?? 0, annees: Math.min(30, Math.max(1, fin.annees ?? 25)), taux: fin.taux ?? tauxReference(meta).taux,

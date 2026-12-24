@@ -41,6 +41,31 @@ export function chercherCommune(q) {
     .sort((a, b) => (b.cle === m) - (a.cle === m) || b.pop - a.pop).slice(0, 8).map((c) => ({ ...c, label: `${c.nom} (${c.dep})` }));
 }
 
+/** Dernières valeurs d'une série de la BCE, lues à l'instant. DBnomics en garde une copie si la BCE ne répond pas. */
+async function bce(jeu, serie, n) {
+  try {
+    const r = await fetch(`https://data-api.ecb.europa.eu/service/data/${jeu}/${serie}?format=csvdata&detail=dataonly&lastNObservations=${n}`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(r.status);
+    const [tete, ...l] = (await r.text()).trim().split(/\r?\n/).map((x) => x.split(',')), d = tete.indexOf('TIME_PERIOD'), v = tete.indexOf('OBS_VALUE');
+    if (d < 0 || v < 0) throw new Error('format');
+    return l.map((x) => [x[d], +x[v]]);
+  } catch {
+    const s = (await direct(`https://api.db.nomics.world/v22/series/ECB/${jeu}/${serie}?observations=1&metadata=0`, 1)).series.docs[0];
+    return s.period.map((p, i) => [p, +s.value[i]]).slice(-n);
+  }
+}
+/** Ajoute à une série les seuls points plus récents et plausibles. */
+export function completer(serie, neufs) {
+  const ajouts = neufs.filter(([p, v]) => p > serie.at(-1)[0] && v > 0 && v < 15 && Math.abs(v - serie.at(-1)[1]) < 1);
+  serie.push(...ajouts); return ajouts.length;
+}
+let enDirect = null;
+/** Relit les deux taux à l'ouverture, sans attendre la prochaine collecte. Rend le nombre de points ajoutés. */
+export const tauxEnDirect = () => enDirect ??= Promise.all([bce('MIR', 'M.FR.B.A2C.A.R.A.2250.EUR.P', 3), bce('YC', 'B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y', 10)])
+  .then(([credit, jour]) => completer(D.meta.taux, credit) + completer(D.meta.jour, jour.map(([p, v]) => [p, Math.round(v * 100) / 100])));
+
+export const seuils = () => json('data/seuils.json');
+
 async function direct(url, essais = 2) {
   let r;
   try { r = await fetch(url, { signal: AbortSignal.timeout(12000) }); if (r.status >= 500) throw new Error(r.status); }

@@ -14,7 +14,7 @@ export function correcteur(indice) {
   return (date) => { const v = m.get(trimestre(date)); return v ? fin / v : 1; };
 }
 
-export function quantile(xs, q) {          // xs : [valeur, poids] triés par valeur
+function quantile(xs, q) {          // xs : [valeur, poids] triés par valeur
   const total = xs.reduce((s, x) => s + x[1], 0);
   let cumul = 0;
   for (const [v, p] of xs) { cumul += p; if (cumul >= q * total) return v; }

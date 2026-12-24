@@ -102,7 +102,7 @@ form { display: grid; gap: 1rem; } form details { border-top: 1px solid var(--fi
 .avis { list-style: none; margin: 0; padding: 0; } .avis li { display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; padding: .75rem 0 .75rem .75rem; border-left: .375rem solid var(--encre2); margin-bottom: .75rem; }
 .avis li.vert { border-color: var(--bon); } .avis li.orange { border-color: var(--jaune); } .avis b { font-size: .9375rem; text-align: right; } .avis span { grid-column: 1 / -1; } .avis em { font-style: normal; font-weight: 650; }
 @media (max-width: 30rem) { .avis li { grid-template-columns: 1fr; } .avis b { text-align: left; } }
-.ville > h2 a { color: inherit; } .coupe { border-top: 2px solid var(--encre); padding-top: 1.5rem; margin-top: 2rem; } .grand { font-size: 1.75rem; }
+.ville > h2 a { color: inherit; } .grand { font-size: 1.75rem; }
 .onglets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--filet); margin-bottom: 1.5rem; } .onglets a { padding: .75rem 0; color: var(--encre2); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; } .onglets a[aria-current] { color: var(--encre); border-color: var(--jaune); }
 
 .installer { display: grid; gap: .75rem; border: 1px solid var(--filet); background: var(--surface); padding: 1rem; } .installer .actions { align-items: center; }
@@ -120,3 +120,4 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--fond); 
 .baro-tete h2 a { color: inherit; } .baro .actions { justify-content: space-between; } .baro h3 { margin-top: .5rem; } .entete { gap: .375rem; } .rappel { border-top: 1px solid var(--filet); padding-top: .75rem; }
 form > section + section { margin-top: 1rem; } .liens a { display: inline-block; padding: .125rem 0; }
 .barometres > .champ { max-width: 32rem; }
+@media (max-width: 30rem) { .onglets { gap: 0 .875rem; } .onglets a { font-size: .9375rem; } }

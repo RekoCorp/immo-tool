@@ -37,7 +37,7 @@ function vueClassement() {
 }
 
 /** Ce qui pousse les prix : chaque ligne est calculée, aucune n'est une prédiction. */
-export function moteurs(c, type, dep, meta, mediane) {
+function moteurs(c, type, dep, meta, mediane) {
   const x = col(c, type), l = [], t = meta.taux ?? [];
   if (t.length > 13) {
     const a = t.at(-1), b = t.at(-13), d = 100 * (capitalPour(1000, a[1], 240) / capitalPour(1000, b[1], 240) - 1);

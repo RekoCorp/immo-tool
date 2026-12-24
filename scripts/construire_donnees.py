@@ -83,7 +83,7 @@ def ouvrir(url: str, essais: int = 4):
     for i in range(essais):
         try:
             req = urllib.request.Request(_url(url), headers={
-                "User-Agent": "prix-plafond/1.0 (open data immobilier)",
+                "User-Agent": "immo-tool/1.0 (open data immobilier)",
                 "Accept-Language": "fr", **({"Accept": "application/json"} if "/melodi/" in url else {})})
             return urllib.request.urlopen(req, timeout=120)
         except Exception as e:                      # noqa: BLE001
@@ -289,6 +289,14 @@ def chasse(vs: list, fin: str) -> dict | None:
     return {"n": len(vs), "q": quantiles(pm2(vs), 5), "tailles": tailles, "secteurs": secteurs}
 
 
+def surcote_studio(vs: list, fin: str) -> int | None:
+    """Prix au m² des appartements de moins de 30 m², pour 100 dans l'ensemble de la ville, depuis deux ans."""
+    d = moins_mois(fin, 24)
+    tous = [v[1] / v[2] for v in vs if v[0] > d]
+    petits = [v[1] / v[2] for v in vs if v[0] > d and v[2] < 30]
+    return round(100 * statistics.median(petits) / statistics.median(tous)) if len(petits) >= 20 else None
+
+
 # ---------------------------------------------------------------- sources secondaires
 def ressources(jeu: str) -> list[dict]:
     return json.loads(lire(f"{DATAGOUV}{jeu}/"))["resources"]
@@ -399,7 +407,7 @@ def bce(serie: str, jeu: str = "MIR") -> list:
     try:
         with urllib.request.urlopen(urllib.request.Request(_url(
                 f"https://data-api.ecb.europa.eu/service/data/{jeu}/{serie}?format=csvdata&detail=dataonly"),
-                headers={"User-Agent": "prix-plafond/1.0"}), timeout=20) as f:
+                headers={"User-Agent": "immo-tool/1.0"}), timeout=20) as f:
             obs = sorted([l["TIME_PERIOD"], float(l["OBS_VALUE"])] for l in lignes_csv(f.read()))
     except Exception as e:                          # noqa: BLE001
         print(f"  BCE {serie} : {e}, copie DBnomics", flush=True)
@@ -730,7 +738,7 @@ def controles(ventes: dict, sec: dict) -> list[dict]:
 COLONNES = ["code", "nom", "dep", "cp", "pop", "lat", "lon",
             "pa", "na", "npa", "e1a", "e5a", "pm", "nm", "npm", "e1m", "e5m",
             "la", "lp", "lg", "lm", "lf", "vac", "tf", "zone", "ca", "cm",
-            "pg", "ng", "npg", "e1g", "e5g", "tendue", "enc", "rev"]
+            "pg", "ng", "npg", "e1g", "e5g", "tendue", "enc", "rev", "pt"]
 
 
 def ecart_etalab(vs: list, officiel, i: int):
@@ -783,7 +791,7 @@ def construire(sortie: Path, cache: Path, dossier_dvf: Path) -> None:
                        vac, prend("fiscalite"), prend("zonage"),
                        ecart_etalab(vs["app"], sec["etalab"].get(code), 0), ecart_etalab(vs["mai"], sec["etalab"].get(code), 2),
                        rg["pm2"], rg["n"], rg["np"], rg["e1"], rg["e5"], int(code in tendues or parent in tendues or (ville and any(arrondissement_vers_ville(x) == code for x in tendues))),
-                       int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"]))), prend("revenus")])
+                       int(code in sec["encadrement"] or (ville and any(arrondissement_vers_ville(x) == code for x in sec["encadrement"]))), prend("revenus"), surcote_studio(vs["app"], fin)])
         if any(vs.values()):
             ecrire(sortie / "communes" / f"{code}.json", {t: {**series(vs[t]), **({"chasse": x} if t != "gar" and (x := chasse(vs[t], fin)) else {})} for t in TYPES})
             if not ville:

@@ -60,7 +60,22 @@ renégociations et hors assurance), puis un cadran par ville suivie.
 | Indice des prix | chaque trimestre |
 | Ventes réelles | deux fois par an |
 
-L'outil relit tout trois fois par jour. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+L'outil relit tout jusqu'à six fois par jour. À chaque ouverture, il relit aussi les deux taux directement auprès de la BCE. Aucune source gratuite ne donne le prix du jour d'une ville : c'est une estimation.
+
+### À quel taux ça devient rentable
+
+Pour chaque ville de plus de 20 000 habitants, l'outil cherche le taux de crédit qui rend l'achat gagnant au prix
+courant, puis avec 10 % de négociation. La fourchette affichée couvre la moitié centrale des villes.
+
+- **Pour y vivre** : 60 m², mieux que louer au bout de 8 ans.
+- **Pour louer** : 45 m², au moins 4 % de gain par an sur l'apport, revente dans 15 ans comprise. Il faut en général
+  compléter chaque mois. Un loyer qui paie tout dépend du prix d'achat bien plus que du taux.
+
+### Loyer et prix selon la surface
+
+L'ANIL publie le loyer d'un petit appartement (37 m²) et d'un grand (72 m²). L'outil en tire une courbe par ville.
+Contrôle : elle retrouve le troisième loyer publié, à 52 m², avec 1,2 % d'erreur médiane sur 34 900 communes.
+Sous 30 m², le prix d'achat est lui aussi relevé, de l'écart mesuré dans les ventes de la ville, 15 % à défaut.
 
 ### Combien ça devrait coûter
 

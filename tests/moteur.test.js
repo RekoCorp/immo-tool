@@ -244,7 +244,7 @@ test("prix d'achat intéressant : au seuil acheter gagne, au-dessus non", () => 
   const s = L.seuil(dijon, L.USAGES[0], {}, ctx2);
   assert.ok(s > 30000 && s < 300000, String(s));
   assert.ok(L.seuil(dijon, L.USAGES[0], { taux: 1 }, ctx2) > s, 'un taux plus bas relève le seuil');
-  assert.ok(L.seuil({ ...dijon, la: 20 }, L.USAGES[0], {}, ctx2) > s, 'un loyer plus haut relève le seuil');
+  assert.ok(L.seuil({ ...dijon, lp: 22, lg: 18 }, L.USAGES[0], {}, ctx2) > s, 'un loyer plus haut relève le seuil');
   assert.equal(L.seuil({ ...dijon, la: null, lp: null }, L.USAGES[0], {}, ctx2), null);
 });
 test('avis : quatre niveaux', () => assert.deepEqual([-3, 5, 20, 40].map(L.avisDe), ['oui', 'nego', 'affaire', 'non']));
@@ -309,6 +309,16 @@ test('baromètre : un an plus tôt, taux plus bas et prix égal rendaient l’ac
   assert.equal(L.barometre({ ...dijon, e1a: null }, L.USAGES[0], {}, ctx2).avant, null); assert.equal(L.barometre({ ...dijon, pa: null }, L.USAGES[0], {}, ctx2), null);
 });
 
+test('loyer selon la surface : décroît au m², retrouve les loyers publiés', () => {
+  const m = (s) => A2.loyerM2(dijon, 'app', 2, s);
+  proche(m(37), dijon.lp, 1e-9); proche(m(72), dijon.lg, 1e-9); assert.ok(m(20) > m(37) && m(37) > m(60) && m(60) > m(90));
+  assert.equal(m(8), m(18)); assert.equal(A2.loyerM2({ la: 12 }, 'app', 2, 40), 12); assert.equal(A2.loyerM2(dijon, 'mai', 4, 90), dijon.lm);
+});
+test('prix des studios : écart mesuré dans la ville, 15 % à défaut, jamais de rabais', () => {
+  assert.equal(L.prixMedian({ pa: 2000, pt: 120 }, 'app', 25), 2400); assert.equal(L.prixMedian({ pa: 2000 }, 'app', 25), 2300);
+  assert.equal(L.prixMedian({ pa: 2000, pt: 90 }, 'app', 25), 2000); assert.equal(L.prixMedian({ pa: 2000, pt: 120 }, 'app', 45), 2000);
+});
+
 // --- vrai prix et rentabilité locative
 const V = await import('../site/js/valeur.js');
 const meta3 = { ...meta2, valeur: { loyer: [['2026-T3', 125]], revenu: [['2026-T3', 104]] } }, ctx3 = { regles: regles2, meta: meta3 };
@@ -336,7 +346,20 @@ test('acheter pour louer : chaque levier affiché rend vraiment le projet rentab
 });
 test('louer ou acheter au mois', () => {
   const d = V.duel(dijon, { type: 'app', surface: 45, pieces: 2 }, {}, ctx3);
-  proche(d.louer, 45 * dijon.lp, 5); proche(d.ecart, d.acheter - d.louer, 1e-9); assert.ok(d.interets > 0);
+  proche(d.louer, 45 * A2.loyerM2(dijon, 'app', 2, 45), 5); proche(d.ecart, d.acheter - d.louer, 1e-9); assert.ok(d.interets > 0);
+});
+
+test('taux seuil : gagnant juste en dessous, perdant juste au-dessus', () => {
+  const u = L.USAGES[0], t = V.tauxSeuil(dijon, u, 0, ctx3);
+  assert.ok(L.seuil(dijon, u, { taux: t }, ctx3) >= dijon.pa * u.surface * 0.99); assert.ok(L.seuil(dijon, u, { taux: t + 0.15 }, ctx3) < dijon.pa * u.surface);
+  assert.ok(V.tauxSeuil(dijon, u, 10, ctx3) > t);
+  assert.ok(V.tauxSeuil(dijon, { ...L.USAGES[2], but: 'gain' }, 0, ctx3) > (V.tauxSeuil(dijon, L.USAGES[2], 0, ctx3) ?? 0));
+  assert.equal(V.tauxSeuil({ ...dijon, pa: null }, u, 0, ctx3), undefined); assert.equal(V.tauxSeuil({ ...dijon, pa: 20000 }, L.USAGES[2], 0, ctx3), null);
+});
+test('relecture en direct : seuls les points plus récents et plausibles entrent', async () => {
+  const { completer } = await import('../site/js/donnees.js'), s = [['2026-09', 3.33], ['2026-10', 3.38]];
+  assert.equal(completer(s, [['2026-10', 3.4], ['2026-11', 3.41], ['2026-12', 9], ['2027-01', NaN]]), 1);
+  assert.deepEqual(s.at(-1), ['2026-11', 3.41]);
 });
 
 // --- chasse aux bonnes affaires

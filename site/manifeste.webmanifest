@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Prix plafond",
-  "short_name": "Prix plafond",
+  "name": "Immo",
+  "short_name": "Immo",
   "lang": "fr",
   "description": "Est-ce le bon moment pour acheter ou louer ? Prix à viser, analyse d'annonces et de prêts.",
   "start_url": "./#marche",

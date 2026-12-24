@@ -2,7 +2,7 @@
 const SVG = 'http://www.w3.org/2000/svg';
 
 // Typographie française : pas de ponctuation ni d'unité seule en début de ligne.
-const insecable = (t) => t.replace(/ ([:;?!»€%]|m²)/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+const insecable = (t) => t.replace(/-(il|elle|on|ce|t-)(?![\p{L}])/gu, '-\u2060$1').replace(/ ([:;?!»€%]|m²)/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 
 function creer(el, attrs, enfants) {
   for (const [k, v] of Object.entries(attrs ?? {})) {
@@ -22,7 +22,7 @@ export const nb = (x) => f0.format(x);
 export const eur = (x) => x == null ? '–' : `${f0.format(Math.round(x) || 0).replace('-', '−')} €`;
 export const pct = (x, d = 1) => x == null ? '–' : `${x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })} %`;
 export const evo = (x) => x == null ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${pct(Math.abs(x))}`;
-export const lireNombre = (v) => { const x = parseFloat(String(v ?? '').replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const lireNombre = (v) => { const x = parseFloat(String(v ?? '').replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 export function periode(p) {
   if (!p) return 'date inconnue';
@@ -32,10 +32,10 @@ export function periode(p) {
   return p;
 }
 
-const CLE = 'prix-plafond.v1';
+const CLE = 'immo.v1', ANCIENNE = 'prix-plafond.v1';   // ancien nom de l'outil : ses saisies sont reprises
 export const memoire = (() => {
   let d = {};
-  try { d = JSON.parse(localStorage.getItem(CLE)) ?? {}; } catch { /* stockage bloqué : on garde en mémoire vive */ }
+  try { d = JSON.parse(localStorage.getItem(CLE) ?? localStorage.getItem(ANCIENNE)) ?? {}; } catch { /* stockage bloqué : on garde en mémoire vive */ }
   return {
     lire: (k, defaut) => d[k] ?? defaut,
     ecrire(k, v) { d[k] = v; try { localStorage.setItem(CLE, JSON.stringify(d)); } catch { /* idem */ } },
@@ -97,6 +97,6 @@ export const table = (entetes, lignes) => h('div', { class: 'table', tabindex: 0
   h('tbody', {}, lignes)));
 export const montants = (l) => h('dl', { class: 'montants' }, l.filter(Boolean).map(([t, v, d, c]) => h('div', { class: c }, h('dt', {}, t), h('dd', {}, v, d && h('small', {}, d)))));
 /** Sous-pages d'un même écran. */
-const ONGLETS = { louer: [['', 'Trouver'], ['analyser', 'Analyser une annonce'], ['etapes', 'Étapes']], offre: [['', 'Trouver'], ['acheter', 'Analyser une annonce'], ['projet', 'Mon projet'], ['garage', 'Garage'], ['etapes', 'Étapes']] };
+const ONGLETS = { louer: [['', 'Trouver'], ['analyser', 'Analyser'], ['etapes', 'Étapes']], offre: [['', 'Trouver'], ['acheter', 'Analyser'], ['projet', 'Mon projet'], ['garage', 'Garage'], ['etapes', 'Étapes']] };
 export const onglets = (page, actif) => h('div', { class: 'onglets', role: 'navigation', 'aria-label': 'Que voulez-vous faire ?' }, ONGLETS[page].map(([k, t]) => h('a', { href: `#${page}${k ? `/${k}` : ''}`, 'aria-current': k === actif ? 'page' : null }, t)));
 export const externe = (url, texte) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texte);

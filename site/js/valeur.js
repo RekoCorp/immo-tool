@@ -1,19 +1,19 @@
 // Combien un logement devrait coûter, et si une location se paie toute seule. Pur : testé sans navigateur.
 import { prixMax } from './finance.js';
 import { financer, hypotheses, simulerLocation } from './analyse.js';
-import { HORIZON, prixMedian, seuil } from './local.js';
+import { HORIZON, gagne, prixMedian, seuil } from './local.js';
 
 /** Foyers types, en équivalents adultes de l'INSEE : un couple pour un appartement, un couple et deux enfants pour une maison. */
-export const FOYER = { app: { parts: 1.5, nom: 'un couple' }, mai: { parts: 2.1, nom: 'un couple avec deux enfants' } };
+const FOYER = { app: { parts: 1.5, nom: 'un couple' }, mai: { parts: 2.1, nom: 'un couple avec deux enfants' } };
 /** Règle prudente d'avant les taux bas : un tiers du revenu, vingt ans. */
-export const PRUDENT = { effort: 1 / 3, annees: 20 };
+const PRUDENT = { effort: 1 / 3, annees: 20 };
 
 /**
  * Prix raisonnable au m², par quatre repères qui ne partent pas de l'avis des vendeurs.
  * La fourchette garde les deux repères du milieu : un seul repère extrême ne la déplace pas.
  */
 export function justePrix(c, usage, { regles, meta }, horizon = HORIZON) {
-  const pm2 = prixMedian(c, usage.type), f = FOYER[usage.type], l = [];
+  const pm2 = prixMedian(c, usage.type, usage.surface), f = FOYER[usage.type], l = [];
   if (!pm2 || !f) return null;
   const s = seuil(c, usage, {}, { regles, meta }, horizon);
   if (s) l.push({ cle: 'loyer', nom: 'Face au loyer', m2: s / usage.surface, texte: `au-dessus, louer le même bien coûte moins cher pendant ${horizon} ans` });
@@ -45,7 +45,7 @@ function limite(ok, non, oui, pas) {
  * « Se payer seul » : loyer encaissé supérieur au crédit, aux charges et aux impôts, dès la première année et en moyenne.
  */
 export function rentabilite(o, fin, c, { regles, meta }) {
-  const pm2 = c && prixMedian(c, o.type), prix = o.prix > 0 ? o.prix : pm2 && o.surface > 0 ? Math.round(pm2 * o.surface) : null;
+  const pm2 = c && prixMedian(c, o.type, o.surface), prix = o.prix > 0 ? o.prix : pm2 && o.surface > 0 ? Math.round(pm2 * o.surface) : null;
   if (!prix || !(o.surface > 0)) return null;
   const q = { ...o, prix, code: c.code, projet: 'louer' }, base = hypotheses(q, fin, c, meta);
   if (!base.loyer) return null;
@@ -68,12 +68,30 @@ export function rentabilite(o, fin, c, { regles, meta }) {
   return r;
 }
 /** Ce que rapporte une épargne sans risque : un projet locatif doit faire nettement mieux. */
-export const PLACEMENT = 2.5;
+const PLACEMENT = 2.5;
 
 /** Louer ou acheter le même logement, au mois. */
 export function duel(c, o, fin, { regles, meta }) {
-  const pm2 = prixMedian(c, o.type); if (!pm2 || !(o.surface > 0)) return null;
+  const pm2 = prixMedian(c, o.type, o.surface); if (!pm2 || !(o.surface > 0)) return null;
   const q = { ...o, prix: pm2 * o.surface, code: c.code, projet: 'habiter' }, H = hypotheses(q, fin, c, meta); if (!H.loyer) return null;
   const F = financer(q.prix, q, H, regles), louer = H.loyer / 0.9, acheter = F.pret.total + (H.copro + H.taxeFonciere) / 12;
   return { louer, acheter, ecart: acheter - louer, interets: F.pret.interets, prix: q.prix };
 }
+
+/**
+ * Taux de crédit au-dessous duquel l'achat est gagnant, au prix courant moins `remise` %.
+ * But « habiter » : mieux que louer au bout de l'horizon. « louer » : le loyer paie tout.
+ * « gain » : au moins 1,5 point de mieux qu'une épargne sans risque, revente comprise, quitte à compléter chaque mois.
+ * null : même un crédit gratuit ne suffit pas. undefined : pas de prix ou de loyer publié.
+ */
+export function tauxSeuil(c, usage, remise, { regles, meta }, horizon = HORIZON) {
+  const pm2 = prixMedian(c, usage.type, usage.surface);
+  if (!pm2) return undefined;
+  const prix = pm2 * usage.surface * (1 - remise / 100), o = { ...usage, prix, code: c.code, projet: usage.but === 'habiter' ? 'habiter' : 'louer' }, H = hypotheses(o, {}, c, meta);
+  if (!H.loyer) return undefined;
+  const ok = usage.but === 'gain' ? (h) => simulerLocation(prix, o, h, regles).some((x) => x.valide && x.tri >= PLACEMENT + 1.5) : (h) => gagne(prix, o, h, regles, horizon);
+  const t = limite((x) => ok({ ...H, taux: x }), TAUX_MAX, 0, 0.02);
+  return t == null ? null : Math.floor(t * 20) / 20;
+}
+/** Au-delà, la recherche s'arrête : aucun crédit immobilier courant n'atteint ce taux. */
+const TAUX_MAX = 8;

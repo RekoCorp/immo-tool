@@ -6,7 +6,7 @@ export const SUIVIES = ['21231', '69123'];
 export const USAGES = [
   { cle: 'vivre-app', nom: 'Appartement pour y vivre', type: 'app', but: 'habiter', surface: 60 },
   { cle: 'vivre-mai', nom: 'Maison pour y vivre', type: 'mai', but: 'habiter', surface: 90 },
-  { cle: 'louer-app', nom: 'Appartement à mettre en location', type: 'app', but: 'louer', surface: 45 },
+  { cle: 'louer-app', nom: 'Appartement à mettre en location', type: 'app', but: 'louer', surface: 45, pieces: 2 },
   { cle: 'garage', nom: 'Garage ou parking', type: 'gar', but: 'louer', surface: 1 },
 ];
 /** Années au bout desquelles acheter doit battre la location : au-delà, on n'est pas sûr de rester. */
@@ -20,7 +20,11 @@ export const AVIS = {
   non: { titre: 'Pas maintenant', texte: 'Le prix courant est trop haut de plus de 25 %. Louez, épargnez, surveillez.' },
 };
 export const avisDe = (baisse) => baisse <= 0 ? 'oui' : baisse <= 10 ? 'nego' : baisse <= 25 ? 'affaire' : 'non';
-export const prixMedian = (c, type) => ({ app: c.pa, mai: c.pm, gar: c.pg })[type];
+/**
+ * Prix médian au m². Sous 30 m², un appartement se vend plus cher au m² : on applique l'écart mesuré dans la ville, 15 % à défaut.
+ * Au-dessus, on garde la médiane de la ville : les grands logements bon marché sont souvent dans les secteurs où le loyer est bas aussi.
+ */
+export const prixMedian = (c, type, surface) => type === 'app' ? (c.pa && surface > 0 && surface < 30 ? Math.round(c.pa * Math.max(100, c.pt ?? 115) / 100) : c.pa) : type === 'mai' ? c.pm : c.pg;
 
 const bascule = (prix, o, H, regles) => comparerLocation(prix, prix, H, financer(prix, o, H, regles)).bascule;
 
@@ -31,7 +35,7 @@ export function seuil(commune, o, fin, { regles, meta }, horizon = HORIZON) {
   return prixMax((p) => gagne(p, q, H(p), regles, horizon), 3e6);
 }
 /** À ce prix, l'achat tient-il ses promesses ? */
-function gagne(p, q, H, regles, horizon) {
+export function gagne(p, q, H, regles, horizon) {
   if (q.projet === 'louer') return simulerLocation(p, q, H, regles).some((x) => x.valide && x.tresorerieAn1 >= 0 && x.tresorerieMois >= 0);
   const b = bascule(p, q, H, regles); return b != null && b <= horizon;
 }
@@ -64,7 +68,7 @@ export function analyserGarage(g, dep, regles, tmi = 30) {
 
 /** La réponse pour une ville et un usage. */
 export function occasion(commune, usage, fin, ctx, { loyerGar, horizon } = {}) {
-  const pm2 = prixMedian(commune, usage.type), dep = departement(commune.code);
+  const pm2 = prixMedian(commune, usage.type, usage.surface), dep = departement(commune.code);
   if (!pm2) return null;
   if (usage.type === 'gar') {
     const r = { pm2, prix: pm2, loyerCible: loyerGarage(pm2, dep, ctx.regles) };
@@ -110,7 +114,7 @@ export function viser(e, commune, projet, fin, ctx, horizon) {
 
 /** Trimestre par trimestre : prix constaté et prix où acheter devenait intéressant, au taux et au loyer de l'époque. */
 export function evolution(commune, usage, serie, fin, ctx, horizon) {
-  const irl = new Map(ctx.meta.irl ?? []), dernier = ctx.meta.irl?.at(-1)?.[1], base = loyerM2(commune, usage.type);
+  const irl = new Map(ctx.meta.irl ?? []), dernier = ctx.meta.irl?.at(-1)?.[1], base = loyerM2(commune, usage.type, usage.pieces, usage.surface);
   if (!serie?.length || !base) return null;
   const taux = new Map();
   for (const [m, t] of ctx.meta.taux) { const q = `${m.slice(0, 4)}-T${Math.ceil(+m.slice(5) / 3)}`; (taux.get(q) ?? taux.set(q, []).get(q)).push(t); }

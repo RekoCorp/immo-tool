@@ -1,6 +1,7 @@
 // Votre projet face au marché : passe-t-il, et sinon qu'est-ce qui le fait passer ? Pur : testé sans navigateur.
 import { prixMax } from './finance.js';
 import { departement, facteurActuel, financer, hypotheses, indiceLocal, simulerLocation } from './analyse.js';
+import { prixMedian } from './local.js';
 import { distanceKm } from './estimation.js';
 
 export const VILLES = new Set(['75056', '69123', '13055']);   // découpées en arrondissements
@@ -17,7 +18,6 @@ export function completerVilles(communes, meta) {
   return communes;
 }
 
-export const prixM2 = (c, type) => type === 'app' ? c.pa : c.pm;
 const ventes = (c, type) => type === 'app' ? c.na : c.nm;
 
 /** Coût mensuel net : mensualité pour habiter, ou somme à ajouter chaque mois pour louer. */
@@ -35,7 +35,7 @@ function dichotomie(ok, bas, haut, pas) {              // plus petite valeur qui
 }
 
 export function evaluer(projet, fin, commune, { regles, meta }) {
-  const pm2 = projet.pm2 > 0 ? projet.pm2 : commune && prixM2(commune, projet.type);
+  const pm2 = projet.pm2 > 0 ? projet.pm2 : commune && prixMedian(commune, projet.type, projet.surface);
   if (!pm2 || !(projet.surface > 0)) return null;
   const prix = pm2 * projet.surface, o = { ...projet, code: commune.code, prix, projet: projet.but }, H = hypotheses(o, fin, commune, meta), loc = o.projet === 'louer';
   if (loc && !H.loyer) return null;
@@ -63,7 +63,7 @@ export function evaluer(projet, fin, commune, { regles, meta }) {
   }
   // Une maison hors de portée peut l'être en appartement, à surface égale.
   const autre = projet.type === 'mai' ? 'app' : 'mai';
-  if (!r.passe && !loc && projet.type === 'mai' && !projet.pm2 && commune && prixM2(commune, autre) && !projet.sansAutre) {
+  if (!r.passe && !loc && projet.type === 'mai' && !projet.pm2 && commune && prixMedian(commune, autre, projet.surface) && !projet.sansAutre) {
     const x = evaluer({ ...projet, type: autre, sansAutre: true }, fin, commune, { regles, meta });
     if (x?.passe) r.autreType = x;
   }
@@ -73,7 +73,7 @@ export function evaluer(projet, fin, commune, { regles, meta }) {
 /** Villes proches où le même projet passe déjà aujourd'hui, de la plus proche à la plus lointaine. */
 export function ouCaPasse(projet, fin, commune, communes, ctx, { rayon = 40, combien = 8 } = {}) {
   if (commune?.lat == null) return [];
-  return communes.filter((c) => c !== commune && !VILLES.has(c.code) && c.lat != null && c.pop >= 2000 && prixM2(c, projet.type) && ventes(c, projet.type) >= 15)
+  return communes.filter((c) => c !== commune && !VILLES.has(c.code) && c.lat != null && c.pop >= 2000 && prixMedian(c, projet.type) && ventes(c, projet.type) >= 15)
     .map((c) => ({ c, km: distanceKm(commune.lat, commune.lon, c.lat, c.lon) })).filter((x) => x.km <= rayon).sort((a, b) => a.km - b.km).slice(0, 250)
     .map((x) => ({ ...x, e: evaluer({ ...projet, pm2: null }, fin, x.c, ctx) })).filter((x) => x.e?.passe).slice(0, combien);
 }

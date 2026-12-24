@@ -17,7 +17,7 @@ function ecran({ page = 'offre', actif, titre, intro, cle, o, forme, manque, cal
   let lance = false, t, tour = 0;
   const sauver = () => { memoire.ecrire(cle, o); memoire.ecrire('fin', fin); };
   const change = () => { sauver(); if (lance) { clearTimeout(t); t = setTimeout(() => aller(false), 350); } };
-  const dessiner = () => { const ouvert = f.querySelector('details:not(.coller)')?.open; f.replaceChildren(...forme(change, () => { change(); dessiner(); }).flat().filter(Boolean), h('button', { class: 'principal', type: 'submit' }, "Analyser l'offre"), erreur); const d = f.querySelector('details:not(.coller)'); if (d && ouvert) d.open = true; };
+  const dessiner = () => { const ouvert = f.querySelector('details:not(.coller)')?.open; f.replaceChildren(...forme(change, () => { change(); dessiner(); }, () => { if (!manque().some(Boolean)) aller(true); }).flat().filter(Boolean), h('button', { class: 'principal', type: 'submit' }, "Analyser l'offre"), erreur); const d = f.querySelector('details:not(.coller)'); if (d && ouvert) d.open = true; };
   const reprendre = (x) => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, x); sauver(); dessiner(); aller(true); };
   const garder = (ligne) => { memoire.ecrire(`${cle}s`, [{ ...ligne, o: { ...o }, date: aujourdhui() }, ...memoire.lire(`${cle}s`, []).filter((x) => x.o.adresse !== o.adresse || x.o.surface !== o.surface)].slice(0, 30)); voir(); };
   const voir = () => { const l = memoire.lire(`${cle}s`, []); zone.replaceChildren(...(l.length ? comparer(l, reprendre, (x) => { memoire.ecrire(`${cle}s`, l.filter((y) => y !== x)); voir(); }) : [])); };
@@ -46,7 +46,7 @@ export function vueLocation() {
   return ecran({
     page: 'louer', actif: 'analyser', cle: 'location', o: l, titre: 'Ce loyer est-il juste ?',
     intro: "Saisissez une annonce de location. L'outil la compare au loyer habituel de la ville, au plafond légal du quartier s'il existe, et repère les frais abusifs.",
-    forme: (change, redessiner) => [collerAnnonce(l, true, (m) => { message.textContent = m; redessiner(); }), message, adresse(l, change, '12 rue Monge, Dijon'),
+    forme: (change, redessiner, lancer) => [collerAnnonce(l, true, (m) => { message.textContent = m; redessiner(); lancer(); }), message, adresse(l, change, '12 rue Monge, Dijon'),
       choix(l, 'type', 'Type', [['app', 'Appartement'], ['mai', 'Maison']], change), choix(l, 'bail', 'Bail', [['vide', 'Vide'], ['meuble', 'Meublé']], redessiner),
       h('div', { class: 'champs' }, champ(l, 'surface', 'Surface', { unite: 'm²' }, change), champ(l, 'pieces', 'Pièces', {}, change), champ(l, 'loyer', 'Loyer hors charges', { unite: '€/mois' }, change), champ(l, 'charges', 'Charges', { unite: '€/mois' }, change)),
       h('details', {}, h('summary', {}, 'Préciser'), h('div', { class: 'champs' }, champ(l, 'annee', 'Année de construction', { aide: 'pour le plafond légal' }, change), liste(l, 'dpe', 'DPE', DPE, change),
@@ -62,7 +62,7 @@ export function vueLocation() {
           r.plafond ? ['Plafond légal, hors charges', eur(r.plafond.loyer), `${pct(r.plafond.m2).replace(' %', '')} €/m²${r.plafond.exact ? `, ${r.plafond.zone}` : ', au plus : précisez la rue et l’année'}`] : c && !c.enc && ['Plafond légal', 'Aucun', `les loyers ne sont pas plafonnés à ${c.nom}`],
           ["À payer à l'entrée", eur(r.entree), l.depot == null ? 'avec le dépôt maximal' : 'loyer, dépôt et honoraires'], ['Par an', eur(r.annuel), 'charges comprises'],
           r.effort != null && ['Part des revenus', pct(r.effort, 0), `il vous reste ${eur(r.reste)} par mois`], ['Préavis pour partir', `${r.preavis} mois`, l.bail === 'meuble' ? 'logement meublé' : c?.tendue ? 'zone tendue' : 'hors zone tendue']]),
-        c?.enc && !r.plafond && h('p', { class: 'erreur' }, 'Un plafond légal existe ici. Indiquez une adresse précise et le nombre de pièces pour le connaître.'),
+        c?.enc > 0 && !r.plafond && h('p', { class: 'erreur' }, 'Un plafond légal existe ici. Indiquez une adresse précise et le nombre de pièces pour le connaître.'),
         r.atypique && h('p', { class: 'doux' }, r.atypique === 'petit' ? 'Petite surface : le loyer au m² y est normalement plus élevé que la référence. Nuancez l’écart.' : 'Grande surface : le loyer au m² y est normalement plus bas que la référence. Nuancez l’écart.'),
         r.alertes.length > 0 && h('section', {}, h('h2', {}, 'À régler avant de signer'), alertes(r.alertes)),
         h('section', {}, h('h2', {}, 'Vos limites légales'), h('ul', { class: 'leviers' }, [

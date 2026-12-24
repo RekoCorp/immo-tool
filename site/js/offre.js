@@ -12,6 +12,8 @@ export const fin = memoire.lire('fin', {});
 export function preparerOffre(p) {
   if (o.type !== p.type || o.projet !== p.but) for (const k of Object.keys(o)) delete o[k];
   Object.assign(o, { type: p.type, projet: p.but, surface: o.surface ?? p.surface, pieces: o.pieces ?? p.pieces });
+  // Un prix saisi ailleurs décrit un bien précis : il remplace l'annonce précédente.
+  if (p.prix > 0) Object.assign(o, { prix: p.prix, surface: p.surface, pieces: p.pieces, loyer: p.loyer ?? null, travaux: p.travaux ?? null, adresse: p.nom ?? null, code: p.code ?? null, lat: null, lon: null });
   memoire.ecrire('offre', o);
 }
 const sauver = () => { memoire.ecrire('offre', o); memoire.ecrire('fin', fin); };

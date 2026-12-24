@@ -110,8 +110,8 @@ function reserves(e, c) {
 
 const PLAN = {
   sans: ['Remplir « Mon projet » : ville, surface et mensualité confortable.', "Noter votre épargne mensuelle : l'outil calcule la date où votre projet passe.", 'Repérer deux ou trois villes de repli dans la page Villes.'],
-  affaire: ["Créer vos alertes d'annonces avec les critères ci-dessus.", 'Demander deux accords de principe : prêt à signer, vous négociez mieux.', 'Passer chaque annonce dans « Analyser une annonce ». Sans les trois examens réussis, passez à la suivante.'],
-  vert: ['Demander deux accords de principe cette semaine, et les comparer dans « Comparer des prêts ».', 'Passer chaque annonce dans « Analyser une annonce » avant de la visiter.', 'Verrouiller votre prix plafond, puis visiter.'],
+  affaire: ["Créer vos alertes d'annonces avec les critères ci-dessus.", 'Demander deux accords de principe : prêt à signer, vous négociez mieux.', 'Passer chaque annonce dans « Analyser ». Sans les trois examens réussis, passez à la suivante.'],
+  vert: ['Demander deux accords de principe cette semaine, et les comparer dans « Comparer des prêts ».', 'Passer chaque annonce dans « Analyser » avant de la visiter.', 'Verrouiller votre prix plafond, puis visiter.'],
   orange: ['Mettre en place un virement automatique le jour du salaire.', 'Demander un accord de principe : il révèle ce que la banque accepte vraiment.', 'Visiter une ville de la liste « Où votre budget suffit ».'],
 };
 

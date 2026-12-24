@@ -132,6 +132,12 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(m["ventes"][-1][0], "2026-10")
         self.assertEqual(m["igedd"]["duree"][-1][0], 2025)
 
+    def test_surcote_des_studios(self):
+        vs = [["2026-05-01", 100 * 3000, 100]] * 60 + [["2026-05-01", 20 * 3600, 20]] * 20
+        self.assertEqual(P.surcote_studio(vs, "2026-06-30"), 120)
+        self.assertIsNone(P.surcote_studio(vs[:70], "2026-06-30"))
+        self.assertIn("pt", self.lire("communes.json")["colonnes"])
+
     def test_revenus_et_valeur(self):
         r = P.source_revenus()
         self.assertEqual((r["date"], r["v"]["21231"], r["v"]["49007"], "26190" in r["v"]), ("2023", 25140, 23100, False))   # deux pages, secret ignoré

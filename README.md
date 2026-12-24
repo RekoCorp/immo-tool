@@ -1,11 +1,11 @@
-# Prix plafond
+# Immo
 
 Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jusqu'où monter et avec quel prêt.
 
 **Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
 Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
-Les données publiques sont vérifiées trois fois par jour. Vos saisies restent dans votre navigateur.
+Les données publiques sont vérifiées jusqu'à six fois par jour, et les taux à chaque ouverture. Vos saisies restent dans votre navigateur.
 
 ## Ce que fait l'outil
 
@@ -20,9 +20,9 @@ Les données publiques sont vérifiées trois fois par jour. Vos saisies restent
 ## Commencer
 
 1. Remplissez « Mes infos » une seule fois. Sur la page Suivi, ajoutez ou retirez des villes. Dijon et Lyon sont suivies par défaut.
-2. Remplissez « Mon projet » : ville, surface, mensualité, revenus, apport.
-3. Dans Offre, « Trouver » ouvre les recherches déjà réglées sur votre prix. Copiez le texte d'une annonce et collez-le : l'analyse se remplit seule.
-4. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans « Analyser une annonce ». Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
+2. Dans Acheter, « Mon projet » dit si votre budget passe, et sinon ce qui manque.
+3. Dans Acheter ou Louer, « Trouver » ouvre les recherches déjà réglées sur votre prix. Copiez le texte d'une annonce et collez-le : l'analyse se remplit seule.
+4. Reportez vos critères dans vos alertes d'annonces, puis passez chaque annonce dans « Analyser ». Une bonne affaire réussit trois examens : bon prix, bon taux, achat gagnant.
 5. Pas encore : suivez les leviers proposés et regardez les villes où le même projet passe déjà.
 6. Dès le premier devis, comparez les banques dans « Comparer des prêts ».
 
@@ -33,7 +33,7 @@ s'ouvre en plein écran, sur iPhone comme sur Android.
 
 ## Être prévenu
 
-L'avis d'achat de Dijon et de Lyon et le score national sont recalculés trois fois par jour. Si l'un change de niveau, le ticket
+L'avis d'achat de Dijon et de Lyon et le score national sont recalculés à chaque mise à jour. Si l'un change de niveau, le ticket
 « Veille immobilière » reçoit un message, et GitHub envoie un e-mail à ceux qui le suivent.
 
 ## Documentation

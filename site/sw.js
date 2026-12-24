@@ -1,8 +1,8 @@
 // Réseau d'abord : les données restent à jour. La dernière copie ne sert que hors connexion.
-const CACHE = 'prix-plafond-1';
+const CACHE = 'immo-1';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('prix-plafond-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);

@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths-ignore: ['secours/**', '**.md']
   schedule:
-    # Trois fois par jour. La BCE publie le taux du jour vers midi : le passage de 11 h 17 UTC ou celui du soir le prend.
-    - cron: '17 3,11,17 * * *'
+    # GitHub lance souvent ces passages en retard, parfois de plusieurs heures : on en prévoit six par jour.
+    - cron: '17 1,5,9,13,17,21 * * *'
   workflow_dispatch:
     inputs:
       collecte:
@@ -61,8 +61,10 @@ jobs:
           fi
       - name: Contrôler la vraisemblance des données
         run: python scripts/controler.py donnees
-      - name: Rejouer les cinq clients témoins
+      - name: Rejouer les clients témoins
         run: node scripts/clients.mjs donnees
+      - name: Calculer les taux qui rendent l'achat gagnant
+        run: node scripts/seuils.mjs donnees
       - name: Guetter un changement de niveau
         id: veille
         if: steps.collecte.outputs.faite == 'oui'
@@ -155,3 +157,25 @@ jobs:
           n=$(gh issue list --state open --json number,title --jq '[.[] | select(.title == "Veille immobilière")][0].number // empty')
           if [ -n "$n" ]; then gh issue comment "$n" --body-file secours/veille-message.md
           else gh issue create --title "Veille immobilière" --assignee "$PROPRIO" --body-file secours/veille-message.md; fi
+
+  # La mise à jour automatique échoue : un ticket prévient. Elle repart : le ticket se ferme.
+  surveiller:
+    needs: [construire, publier]
+    if: ${{ always() && github.event_name != 'push' && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROPRIO: ${{ github.repository_owner }}
+          OK: ${{ needs.construire.result == 'success' && needs.publier.result == 'success' }}
+          PAGE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titre="Mise à jour automatique en panne"
+          n=$(gh issue list --state open --json number,title --jq "[.[] | select(.title == \"$titre\")][0].number // empty")
+          if [ "$OK" = true ]; then
+            [ -z "$n" ] || gh issue close "$n" --comment "La mise à jour fonctionne de nouveau : $PAGE"
+          elif [ -z "$n" ]; then
+            gh issue create --title "$titre" --assignee "$PROPRIO" --body "@$PROPRIO, la dernière mise à jour a échoué. Le site garde les chiffres précédents. Détail : $PAGE"
+          fi

@@ -33,11 +33,12 @@ export function analyserBail(l, c, enc, fin, { regles, meta }) {
   const R = regles.location, charges = l.charges ?? 0, cc = l.loyer + charges, r = { cc, alertes: [] };
   const alerte = (niveau, titre, texte, lien) => r.alertes.push({ niveau, titre, texte, lien });
   const e0 = (x) => `${Math.round(x).toLocaleString('fr-FR')} €`;
-  const m2 = loyerM2(c, l.type, l.pieces);
+  const m2 = loyerM2(c, l.type, l.pieces, l.surface);
   if (m2) {
     r.marche = m2 * l.surface * (l.meuble ? 1.1 : 1); r.ecart = 100 * (cc / r.marche - 1);
     const ref = l.type === 'mai' ? REFERENCES.mai : l.pieces > 0 ? (l.pieces <= 2 ? REFERENCES.petit : REFERENCES.grand) : REFERENCES.tous;
-    r.atypique = l.surface < ref * 0.65 ? 'petit' : l.surface > ref * 1.5 ? 'grand' : null;
+    const [petit, grand] = l.type !== 'mai' && c.lp && c.lg ? [18, 110] : [ref * 0.65, ref * 1.5];   // entre 18 et 110 m², le loyer suit déjà la surface
+    r.atypique = l.surface < petit ? 'petit' : l.surface > grand ? 'grand' : null;
   }
   r.plafond = plafondLegal(enc, l);
   if (r.plafond && l.loyer > r.plafond.loyer * 1.001) alerte('bloquant', `Loyer au-dessus du plafond légal de ${e0(l.loyer - r.plafond.loyer)} par mois`, `Maximum : ${e0(r.plafond.loyer)} hors charges. Un « complément de loyer » n'est possible que pour un atout rare, et doit être écrit dans le bail. Vous pouvez demander la baisse, au plus tard un an après.`, ['https://www.service-public.gouv.fr/particuliers/vosdroits/F1314', 'Vos droits']);
