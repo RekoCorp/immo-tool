@@ -5,7 +5,30 @@ Savoir si c'est le moment d'acheter en France, si une annonce vaut son prix, jus
 **Ouvrir l'outil : https://rekocorp.github.io/immo-tool/**
 
 Gratuit, sans compte, sans publicité et sans IA. Il fonctionne sur téléphone et sur ordinateur.
-Les données publiques sont vérifiées jusqu'à six fois par jour, et le taux des crédits à chaque ouverture. Vos saisies restent dans votre navigateur.
+Vos saisies restent dans votre navigateur.
+
+## D'où viennent les chiffres, et quand
+
+**L'outil relit ses sources tout seul, avec un passage programmé toutes les 4 heures. Le taux des crédits est aussi relu à chaque ouverture.**
+GitHub peut retarder ou sauter un passage. Un chiffre ne change que lorsque l'organisme en publie un nouveau.
+
+| Chiffre | Source | Nouveau chiffre |
+|---|---|---|
+| Prix des ventes réelles | [DVF, data.gouv.fr](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees) | deux fois par an |
+| Évolution des prix | [Notaires-INSEE](https://www.insee.fr/fr/statistiques/serie/010567059) | chaque trimestre |
+| Taux moyen et montant des crédits | [BCE, Banque de France](https://data.ecb.europa.eu/data/datasets/MIR) | chaque mois |
+| Taux des États de la zone euro | [BCE](https://data.ecb.europa.eu/data/datasets/YC) | chaque jour ouvré |
+| Taux d'usure | [Banque de France](https://www.banque-france.fr/fr/statistiques/taux-et-cours) | chaque trimestre, saisi à la main |
+| Loyers par commune | [ANIL](https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025) | chaque année |
+| Loyers plafonds légaux | [arrêtés compilés par Logio](https://github.com/barany852/encadrement-loyers-open) | à chaque arrêté |
+| Indice de référence des loyers | [INSEE](https://www.insee.fr/fr/statistiques/serie/001515333) | chaque trimestre |
+| Revenus par commune | [INSEE, Filosofi](https://www.insee.fr/fr/statistiques/8984752) | chaque année |
+| Logements vides, zones tendues, taxe foncière | [data.gouv.fr](https://www.data.gouv.fr/), [DGFiP](https://data.economie.gouv.fr/explore/dataset/fiscalite-locale-des-particuliers/) | chaque année |
+| Prix face aux loyers et aux revenus | [OCDE](https://www.oecd.org/en/data/indicators/housing-prices.html) | chaque trimestre |
+| Prix depuis 1970, revenus depuis 1965 | [BRI](https://data.bis.org/topics/RPP), [IGEDD](https://www.igedd.developpement-durable.gouv.fr/prix-immobilier-evolution-a-long-terme-a1048.html) | chaque trimestre, chaque année |
+| Adresse, risques, DPE | IGN, Géorisques, ADEME | en direct, à votre demande |
+
+La date exacte de chaque chiffre et sa dernière relecture sont dans l'outil : [Les données](https://rekocorp.github.io/immo-tool/#donnees).
 
 ## Ce que fait l'outil
 

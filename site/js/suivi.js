@@ -108,9 +108,9 @@ export function vueSuivi() {
   dessiner();
   const national = h('div', { class: 'resultats' });
   Promise.all([marche(), strategies().catch(() => null)]).then(([m, s]) => { if (!m) throw new Error('absent'); const prix = lePrixOuLeTaux(m), test = lesConseils(s); if (test) prix.append(test); national.replaceChildren(prix, leNational(m), historique(m)); }).catch((e) => { console.error(e); national.replaceChildren(h('p', { class: 'erreur' }, 'Les séries nationales ne se chargent pas. Rechargez la page.')); });
-  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux des crédits relu en direct à l’instant. ' : '', `${direct ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), '.');
+  const vieux = (Date.now() - Date.parse(D.meta.genere)) / 36e5, dire = (direct) => frais.replaceChildren(direct ? 'Taux des crédits relu en direct à l’instant. ' : '', `${direct ? 'Le reste vérifié' : 'Vérifié'} le ${heure(D.meta.genere)} auprès de `, h('a', { href: '#donnees' }, `${D.meta.sources.length} sources publiques`), ' : BCE, INSEE, notaires, ventes de l’État, ANIL, OCDE. Relecture programmée toutes les 4 heures.');
   dire(false);
   // Les taux bougent entre deux collectes : on les relit à chaque ouverture. Sans réponse, les chiffres déjà affichés restent bons.
   tauxEnDirect().then(({ lu, ajouts }) => { dire(lu); if (ajouts) { credit.replaceChildren(carteTaux()); dessiner(); } });
-  return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, zone, suite, national, h('section', {}, fraicheur())];
+  return [h('section', { class: 'entete' }, h('h1', {}, 'Est-ce le bon moment ?'), frais, vieux > 48 && h('p', { class: 'erreur' }, `La mise à jour automatique est en retard de ${nb(vieux / 24)} jours. Les prix changent lentement, mais vérifiez avant de signer.`)), credit, zone, suite, national, fraicheur()];
 }
