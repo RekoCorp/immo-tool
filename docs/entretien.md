@@ -16,7 +16,7 @@ et un audit de six profils sur les vraies données, publie et vérifie le site e
 Les ventes ne sont retéléchargées que si l'État en publie de nouvelles. Aucun service payant, aucune clé, aucune IA.
 
 Pendant une publication, un visiteur déjà venu garde la dernière version du site. Un nouveau visiteur peut voir la page d'attente
-une à deux minutes si Pages est réglé sur une branche.
+une à deux minutes si Pages est réglé sur une branche : gardez le réglage « GitHub Actions ».
 
 GitHub lance parfois ces passages avec plusieurs heures de retard. Le site relit donc aussi le taux des crédits à chaque ouverture.
 
